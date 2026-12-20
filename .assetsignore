@@ -6,3 +6,4 @@ node_modules
 worker.js
 wrangler.jsonc
 img
+hochladen.cmd
