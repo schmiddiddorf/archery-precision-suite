@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 24 464 464">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#133840"/>
+      <stop offset="100%" stop-color="#0b242a"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a5f3fc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- App Icon Rounded Square -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bgGrad)" stroke="#1e4e59" stroke-width="4"/>
+
+  <!-- Target Reticle & Rings -->
+  <g stroke="#4f8694" fill="none" opacity="0.72">
+    <circle cx="256" cy="246" r="148" stroke-width="2.5" stroke-dasharray="140 28 140 28 140 28"/>
+    <circle cx="256" cy="246" r="134" stroke-width="1.8" stroke-dasharray="120 35 120 35"/>
+    <circle cx="256" cy="246" r="96" stroke-width="2.2"/>
+    <circle cx="256" cy="246" r="62" stroke-width="2"/>
+    <circle cx="256" cy="246" r="32" stroke="#f59e0b" stroke-width="2.5"/>
+    <circle cx="256" cy="246" r="15" stroke="#38bdf8" stroke-width="2"/>
+
+    <!-- Crosshair Axes -->
+    <line x1="256" y1="68" x2="256" y2="195" stroke-width="2.5"/>
+    <line x1="256" y1="297" x2="256" y2="386" stroke-width="2.5"/>
+    <line x1="78" y1="246" x2="205" y2="246" stroke-width="2.5"/>
+    <line x1="307" y1="246" x2="434" y2="246" stroke-width="2.5"/>
+
+    <!-- Crosshair Tick Marks -->
+    <g stroke-width="2">
+      <line x1="248" y1="92" x2="264" y2="92"/>
+      <line x1="248" y1="104" x2="264" y2="104"/>
+      <line x1="248" y1="116" x2="264" y2="116"/>
+      <line x1="248" y1="128" x2="264" y2="128"/>
+      <line x1="248" y1="140" x2="264" y2="140"/>
+
+      <line x1="102" y1="238" x2="102" y2="254"/>
+      <line x1="114" y1="238" x2="114" y2="254"/>
+      <line x1="126" y1="238" x2="126" y2="254"/>
+      <line x1="138" y1="238" x2="138" y2="254"/>
+      <line x1="150" y1="238" x2="150" y2="254"/>
+
+      <line x1="362" y1="238" x2="362" y2="254"/>
+      <line x1="374" y1="238" x2="374" y2="254"/>
+      <line x1="386" y1="238" x2="386" y2="254"/>
+      <line x1="398" y1="238" x2="398" y2="254"/>
+      <line x1="410" y1="238" x2="410" y2="254"/>
+    </g>
+    <!-- Gold Inner Crosshair Ticks -->
+    <g stroke="#f59e0b" stroke-width="2.5">
+      <line x1="248" y1="214" x2="264" y2="214"/>
+      <line x1="248" y1="278" x2="264" y2="278"/>
+      <line x1="224" y1="238" x2="224" y2="254"/>
+      <line x1="288" y1="238" x2="288" y2="254"/>
+    </g>
+  </g>
+
+  <!-- Bowstring -->
+  <g filter="url(#glow)">
+    <polyline points="116,120 126,376 394,388" fill="none" stroke="url(#goldGrad)" stroke-width="3.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Stylized Recurve Bow Limbs & Riser -->
+  <g filter="url(#glow)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Upper Limb + Riser Top -->
+    <path d="M 112 114 C 145 148, 218 140, 268 172 L 284 188 L 272 200 L 258 186 C 215 156, 148 160, 118 124 Z" fill="#164e63" stroke="url(#cyanGrad)" stroke-width="3.2"/>
+    <path d="M 114 118 C 148 152, 218 144, 266 175" fill="none" stroke="url(#goldGrad)" stroke-width="2.2"/>
+
+    <!-- Lower Limb + Riser Bottom -->
+    <path d="M 398 392 C 362 356, 370 282, 336 232 L 320 216 L 308 228 L 322 242 C 352 286, 348 352, 386 384 Z" fill="#164e63" stroke="url(#cyanGrad)" stroke-width="3.2"/>
+    <path d="M 394 388 C 358 352, 366 282, 333 234" fill="none" stroke="url(#goldGrad)" stroke-width="2.2"/>
+  </g>
+
+  <!-- Arrow with Micrometer Scale -->
+  <g filter="url(#glow)">
+    <!-- Main Arrow Shaft (45 deg from bottom-left to top-right) -->
+    <line x1="126" y1="376" x2="374" y2="128" stroke="#bae6fd" stroke-width="3.5" stroke-linecap="round"/>
+
+    <!-- Micrometer Scale Ticks along Shaft -->
+    <g transform="translate(256,246) rotate(-45)" stroke="#bae6fd" stroke-width="1.8">
+      <line x1="-155" y1="-8" x2="-155" y2="8"/>
+      <line x1="-145" y1="-5" x2="-145" y2="5"/>
+      <line x1="-135" y1="-8" x2="-135" y2="8"/>
+      <line x1="-125" y1="-5" x2="-125" y2="5"/>
+      <line x1="-115" y1="-10" x2="-115" y2="10"/>
+      <line x1="-105" y1="-5" x2="-105" y2="5"/>
+      <line x1="-95" y1="-8" x2="-95" y2="8"/>
+      <line x1="-85" y1="-5" x2="-85" y2="5"/>
+      <line x1="-75" y1="-8" x2="-75" y2="8"/>
+      <line x1="-65" y1="-5" x2="-65" y2="5"/>
+      <line x1="-55" y1="-10" x2="-55" y2="10"/>
+      <line x1="-45" y1="-5" x2="-45" y2="5"/>
+
+      <line x1="45" y1="-5" x2="45" y2="5"/>
+      <line x1="55" y1="-10" x2="55" y2="10"/>
+      <line x1="65" y1="-5" x2="65" y2="5"/>
+      <line x1="75" y1="-8" x2="75" y2="8"/>
+      <line x1="85" y1="-5" x2="85" y2="5"/>
+      <line x1="95" y1="-10" x2="95" y2="10"/>
+      <line x1="105" y1="-5" x2="105" y2="5"/>
+      <line x1="115" y1="-8" x2="115" y2="8"/>
+      <line x1="125" y1="-5" x2="125" y2="5"/>
+      <line x1="135" y1="-8" x2="135" y2="8"/>
+    </g>
+
+    <!-- Arrowhead -->
+    <polygon points="392,110 356,124 378,146" fill="#0f2f37" stroke="url(#goldGrad)" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Glowing Bullseye Center -->
+  <circle cx="256" cy="246" r="22" fill="url(#coreGlow)"/>
+  <circle cx="256" cy="246" r="8" fill="#fde047" stroke="#f59e0b" stroke-width="2"/>
+
+  <!-- APS Typography -->
+  <g filter="url(#glow)">
+    <text x="256" y="438" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="900" font-size="60" letter-spacing="6" fill="url(#cyanGrad)" stroke="url(#goldGrad)" stroke-width="2.2" paint-order="stroke fill">APS</text>
+  </g>
+</svg>

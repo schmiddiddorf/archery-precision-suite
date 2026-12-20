@@ -1,34 +1,294 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-l="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Archery Precision Suite</title>
+<title>Archery Precision Suite – Werkzeuge für präzises Bogenschießen</title>
+<meta name="description" content="Android-App für Bogenschützen: Visierkalibrierung, Tuning-Assistenten, Wertung und Wettkampf-Uhr, Trainings-Tagebuch und Wissen. Ohne Konto, ohne Werbung, alle Daten bleiben auf dem Handy.">
+<meta name="theme-color" content="#0b242a">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<script>
+  // Sprache: Browser-Sprache, umschaltbar (nichts gespeichert)
+  if (!/^de/i.test(navigator.language || '')) document.documentElement.setAttribute('data-l', 'en');
+</script>
 <style>
-  :root{--p:#0f4c5c;--pd:#09333e;--bg:#eef3f4;--card:#fff;--text:#1d2b2f}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
-  header{background:linear-gradient(135deg,var(--p),var(--pd));color:#fff;padding:28px 20px}
-  header h1{margin:0 auto;max-width:820px;font-size:1.5rem}
-  header p{margin:6px auto 0;max-width:820px;opacity:.85}
-  main{max-width:820px;margin:20px auto;padding:0 16px 40px}
-  section{background:var(--card);border-radius:14px;padding:18px 20px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-  a{color:var(--p)}
+  :root{
+    --bg:#0c161b; --bg2:#0f1d23; --card:#14242b; --bd:#22373f;
+    --t:#e7eff1; --m:#9db2b8; --p:#0f4c5c; --pd:#09333e; --pl:#1a6d80;
+    --cy:#67c9db; --gold:#f2c94c; --r:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--t);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  html[data-l="de"] .en, html[data-l="en"] .de{display:none !important}
+  img{max-width:100%;height:auto}
+  a{color:var(--cy);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+
+  /* Leiste oben */
+  .bar{position:sticky;top:0;z-index:10;background:rgba(9,30,36,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.06)}
+  .bar .wrap{display:flex;align-items:center;gap:14px;height:58px}
+  .bar .brand{display:flex;align-items:center;gap:10px;color:var(--t);font-weight:700;letter-spacing:.2px}
+  .bar .brand img{width:30px;height:30px;border-radius:8px}
+  .bar nav{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:15px}
+  .bar nav a{color:var(--m)}
+  .bar nav a:hover{color:var(--t);text-decoration:none}
+  .lang{display:flex;border:1px solid var(--bd);border-radius:999px;overflow:hidden}
+  .lang button{background:none;border:0;color:var(--m);font:600 13px system-ui,sans-serif;padding:5px 11px;cursor:pointer}
+  html[data-l="de"] .lang [data-set="de"], html[data-l="en"] .lang [data-set="en"]{background:var(--pl);color:#fff}
+  @media (max-width:640px){ .bar nav .hide-s{display:none} .bar .brand span{display:none} }
+
+  /* Kopf */
+  .hero{position:relative;overflow:hidden;background:linear-gradient(140deg,#155a6b 0%,var(--p) 38%,var(--pd) 100%)}
+  .hero::before{ /* Zielscheiben-Ringe */
+    content:"";position:absolute;right:-180px;top:-160px;width:720px;height:720px;border-radius:50%;
+    background:repeating-radial-gradient(circle,transparent 0 58px,rgba(255,255,255,.07) 58px 60px);pointer-events:none}
+  .hero .wrap{position:relative;display:grid;grid-template-columns:1.1fr .9fr;gap:30px;align-items:center;padding-top:56px;padding-bottom:70px}
+  .hero .logo{width:84px;height:84px;border-radius:20px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+  .hero h1{font-size:clamp(32px,5vw,50px);line-height:1.08;margin:22px 0 10px;letter-spacing:-.5px}
+  .hero .sub{font-size:clamp(18px,2.2vw,22px);color:#cfe6eb;margin:0 0 18px;font-weight:500}
+  .hero p.lead{color:#d9e8eb;max-width:520px;margin:0 0 26px}
+  .btns{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:12px;font-weight:700;font-size:16px}
+  .btn:hover{text-decoration:none;filter:brightness(1.08)}
+  .btn-gold{background:var(--gold);color:#1d2a1f}
+  .btn-ghost{border:1.5px solid rgba(255,255,255,.45);color:#fff}
+  .note{font-size:14px;color:#b9d3d9;margin-top:16px}
+  .hero .phone{justify-self:center;width:min(300px,78vw);filter:drop-shadow(0 24px 40px rgba(0,0,0,.45));transform:rotate(3deg)}
+  .scale{position:absolute;left:0;right:0;bottom:0;height:34px;border-top:1px solid rgba(255,255,255,.14);
+    background:
+      linear-gradient(var(--gold),var(--gold)) 42% 0/2px 100% no-repeat,
+      repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 1px,transparent 1px 49px) 0 0/100% 14px no-repeat,
+      repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,transparent 1px 9.8px) 0 0/100% 7px no-repeat}
+  @media (max-width:820px){
+    .hero .wrap{grid-template-columns:1fr;padding-top:36px;text-align:left}
+    .hero .phone{width:min(270px,72vw);transform:none;margin-top:10px}
+  }
+
+  /* Merkmale */
+  .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:26px 0 8px}
+  .chip{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:999px;padding:8px 16px;font-size:15px;font-weight:600}
+  .chip i{width:8px;height:8px;border-radius:50%;background:var(--cy);display:block}
+
+  /* Funktionen */
+  section.f{padding:64px 0;border-bottom:1px solid rgba(255,255,255,.05);overflow:hidden}
+  section.f:nth-of-type(even){background:var(--bg2)}
+  .f .wrap{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
+  .f.rev .txt{order:2}
+  .kicker{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:1.4px;text-transform:uppercase}
+  .f h2{font-size:clamp(26px,3.4vw,34px);line-height:1.2;margin:8px 0 14px}
+  .f p{color:var(--m);margin:0 0 16px}
+  .f ul{list-style:none;padding:0;margin:0}
+  .f li{position:relative;padding-left:26px;margin:8px 0}
+  .f li::before{content:"";position:absolute;left:2px;top:8px;width:12px;height:12px;border-radius:50%;border:2px solid var(--cy);box-shadow:inset 0 0 0 2.5px var(--bg),inset 0 0 0 6px var(--gold)}
+  section.f:nth-of-type(even) li::before{box-shadow:inset 0 0 0 2.5px var(--bg2),inset 0 0 0 6px var(--gold)}
+  .shots{position:relative;display:flex;justify-content:center;align-items:flex-start;min-height:200px}
+  .shots img{width:min(260px,62vw);filter:drop-shadow(0 18px 32px rgba(0,0,0,.5))}
+  .shots.two img:first-child{transform:rotate(-4deg) translateX(22px);z-index:1}
+  .shots.two img:last-child{transform:rotate(4deg) translate(-22px,40px)}
+  .shots.three img{width:min(220px,40vw)}
+  .shots.three img:nth-child(1){transform:rotate(-6deg) translate(40px,30px)}
+  .shots.three img:nth-child(2){z-index:2}
+  .shots.three img:nth-child(3){transform:rotate(6deg) translate(-40px,30px)}
+  .tip{margin-top:18px;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--gold);border-radius:12px;padding:12px 16px;font-size:15px;color:var(--t)}
+  @media (max-width:820px){
+    .f .wrap{grid-template-columns:1fr;gap:30px}
+    .f.rev .txt{order:0}
+    .shots.two img{width:min(200px,44vw)}
+    .shots.three img{width:min(170px,34vw)}
+    .shots.three img:nth-child(1){transform:rotate(-6deg) translate(34px,24px)}
+    .shots.three img:nth-child(3){transform:rotate(6deg) translate(-34px,24px)}
+  }
+
+  /* Daten + Tester */
+  .boxes{padding:70px 0}
+  .boxes .wrap{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .box{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:28px}
+  .box h2{margin:0 0 10px;font-size:24px}
+  .box p{color:var(--m);margin:0 0 14px}
+  .box.cta{background:linear-gradient(140deg,var(--pl),var(--pd));border-color:transparent}
+  .box.cta p{color:#d6e9ed}
+  @media (max-width:820px){ .boxes .wrap{grid-template-columns:1fr} }
+
+  footer{padding:30px 0 40px;color:var(--m);font-size:14px;border-top:1px solid rgba(255,255,255,.06)}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+  footer .sp{margin-left:auto}
 </style>
 </head>
 <body>
-<header>
-  <h1>Archery Precision Suite</h1>
-  <p>Bogensport-Werkzeuge für Android</p>
+
+<div class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="logo.svg" alt=""><span>Archery Precision Suite</span></a>
+    <nav>
+      <a class="hide-s" href="#funktionen"><span class="de">Funktionen</span><span class="en">Features</span></a>
+      <a class="hide-s" href="datenschutz.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+      <div class="lang" role="group" aria-label="Sprache / Language">
+        <button type="button" data-set="de">DE</button><button type="button" data-set="en">EN</button>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <img class="logo" src="logo.svg" alt="APS Logo">
+      <h1>Archery Precision Suite</h1>
+      <p class="sub"><span class="de">Werkzeuge für präzises Bogenschießen</span><span class="en">Tools for precise archery</span></p>
+      <p class="lead">
+        <span class="de">Visier kalibrieren, Bogen tunen, Training auswerten, Regeln nachschlagen – eine App für Recurve, Blankbogen, Compound und Traditionell. Kostenlos, ohne Konto und ohne Werbung.</span>
+        <span class="en">Calibrate your sight, tune your bow, analyse your training, look up the rules – one app for recurve, barebow, compound and traditional. Free, no account, no ads.</span>
+      </p>
+      <div class="btns">
+        <a class="btn btn-gold" href="#tester"><span class="de">Tester werden</span><span class="en">Become a tester</span></a>
+        <a class="btn btn-ghost" href="#funktionen"><span class="de">Funktionen ansehen</span><span class="en">See features</span></a>
+      </div>
+      <p class="note"><span class="de">Für Android · derzeit im geschlossenen Test bei Google Play</span><span class="en">For Android · currently in closed testing on Google Play</span></p>
+    </div>
+    <img class="phone" src="shots/start.webp" width="600" height="1263" alt="Startseite der App">
+  </div>
+  <div class="scale" aria-hidden="true"></div>
 </header>
-<main>
-<section>
-  <p>Die App „Archery Precision Suite“ (APS) bündelt Werkzeuge für Bogenschützen – als erstes Modul die
-  <strong>Visierkalibrierung</strong> (Ringkorrektur, Visiermarken und Scheckkarte). Alle Daten bleiben auf Ihrem Gerät.</p>
-  <ul>
-    <li><a href="datenschutz.html">Datenschutzerklärung</a></li>
-  </ul>
-  <p>Kontakt: <a href="mailto:archeryprecisionsuite@gmail.com">archeryprecisionsuite@gmail.com</a></p>
+
+<div class="wrap chips">
+  <div class="chip"><i></i><span class="de">Funktioniert offline</span><span class="en">Works offline</span></div>
+  <div class="chip"><i></i><span class="de">Kein Konto</span><span class="en">No account</span></div>
+  <div class="chip"><i></i><span class="de">Keine Werbung, kein Tracking</span><span class="en">No ads, no tracking</span></div>
+  <div class="chip"><i></i><span class="de">Deutsch &amp; Englisch</span><span class="en">German &amp; English</span></div>
+  <div class="chip"><i></i><span class="de">Hell &amp; Dunkel</span><span class="en">Light &amp; dark</span></div>
+</div>
+
+<main id="funktionen">
+
+<section class="f">
+  <div class="wrap">
+    <div class="txt">
+      <div class="kicker"><span class="de">Visierkalibrierung</span><span class="en">Sight calibration</span></div>
+      <h2><span class="de">Deine Visiermarken – für jede Entfernung</span><span class="en">Your sight marks – for every distance</span></h2>
+      <p><span class="de">Zwei Referenzen genügen: Die App rechnet die Visierverstellung pro Ring für alle Entfernungen und Auflagen aus – in Klicks oder Umdrehungen, für Höhe und Seite.</span>
+         <span class="en">Two references are enough: the app works out the sight adjustment per ring for every distance and target face – in clicks or turns, for elevation and windage.</span></p>
+      <ul>
+        <li><span class="de">Fehlende Visiermarken werden aus deinen eigenen berechnet</span><span class="en">Missing sight marks are calculated from your own</span></li>
+        <li><span class="de">A4-Tabelle und Scheckkarte zum Ausdrucken, mit QR-Code</span><span class="en">A4 table and credit-card size chart to print, with QR code</span></li>
+        <li><span class="de">Widget für den Startbildschirm</span><span class="en">Home screen widget</span></li>
+        <li><span class="de">Meter, Yards und eigene Entfernungen für Feld und 3D</span><span class="en">Metres, yards and custom distances for field and 3D</span></li>
+      </ul>
+    </div>
+    <div class="shots"><img src="shots/visier.webp" width="600" height="1263" loading="lazy" alt="Ringkorrektur-Tabelle"></div>
+  </div>
 </section>
+
+<section class="f rev">
+  <div class="wrap">
+    <div class="txt">
+      <div class="kicker"><span class="de">Tuning-Assistenten</span><span class="en">Tuning assistants</span></div>
+      <h2><span class="de">Treffer antippen – die App sagt, was zu tun ist</span><span class="en">Tap your hits – the app tells you what to change</span></h2>
+      <p><span class="de">Geführte Tests mit Auswertung und einem konkreten Vorschlag für die nächste Änderung. Treffer antippen oder die Scheibe fotografieren.</span>
+         <span class="en">Guided tests with analysis and a concrete suggestion for your next change. Tap the hits or take a photo of the target.</span></p>
+      <ul>
+        <li><span class="de">Bareshaft-Test mit Spine-Prüfung und „Was wäre wenn“</span><span class="en">Bareshaft test with spine check and “what if”</span></li>
+        <li><span class="de">Papiertest, Walk-Back-Test, Gruppen-Tuning, Spitzengewicht</span><span class="en">Paper test, walk-back test, group tuning, point weight</span></li>
+        <li><span class="de">Setup-Logbuch: jede Änderung testen, bewerten und übernehmen</span><span class="en">Setup log: test, rate and adopt every change</span></li>
+        <li><span class="de">Zugkraftkurve und Pfeilgeschwindigkeit per Mikrofon</span><span class="en">Draw force curve and arrow speed via microphone</span></li>
+      </ul>
+    </div>
+    <div class="shots two"><img src="shots/tuning.webp" width="600" height="1263" loading="lazy" alt="Tuning-Assistenten"><img src="shots/bareshaft.webp" width="600" height="1263" loading="lazy" alt="Bareshaft-Test"></div>
+  </div>
+</section>
+
+<section class="f">
+  <div class="wrap">
+    <div class="txt">
+      <div class="kicker"><span class="de">Profile und Grundeinstellung</span><span class="en">Profiles and initial setup</span></div>
+      <h2><span class="de">Einmal eintragen, überall nutzen</span><span class="en">Enter once, use everywhere</span></h2>
+      <p><span class="de">Bogen, Sehne, Pfeile und Visier stehen zentral im Schützenprofil – alle Werkzeuge greifen darauf zu. Mehrere Profile und ein Pfeildepot für deine Pfeilsätze.</span>
+         <span class="en">Bow, string, arrows and sight live in one archer profile – every tool uses it. Multiple profiles and an arrow depot for your arrow sets.</span></p>
+      <ul>
+        <li><span class="de">Felder passend zur Bogenart</span><span class="en">Fields adapted to your bow type</span></li>
+        <li><span class="de">Grundeinstellung: der Bogen Schritt für Schritt richtig eingerichtet</span><span class="en">Initial setup: set up your bow step by step</span></li>
+        <li><span class="de">Backup als Datei – du entscheidest, wo sie liegt</span><span class="en">Backup as a file – you decide where it goes</span></li>
+      </ul>
+    </div>
+    <div class="shots two"><img src="shots/profil.webp" width="600" height="1263" loading="lazy" alt="Schützenprofil"><img src="shots/grundeinstellung.webp" width="600" height="1263" loading="lazy" alt="Grundeinstellung"></div>
+  </div>
+</section>
+
+<section class="f rev">
+  <div class="wrap">
+    <div class="txt">
+      <div class="kicker"><span class="de">Wettkampf und Training</span><span class="en">Competition and training</span></div>
+      <h2><span class="de">Schießen, zählen, besser werden</span><span class="en">Shoot, score, improve</span></h2>
+      <p><span class="de">Wertung direkt auf der Auflage erfassen, mit eingebauter Wettkampf-Uhr. Danach zeigen die Tagebücher, wie sich Ergebnis und Trefferbild entwickeln.</span>
+         <span class="en">Score right on the target face, with a built-in competition clock. Afterwards your diaries show how scores and groups develop.</span></p>
+      <ul>
+        <li><span class="de">Wertung für Halle, Freien, Feld und eigene Auflagen</span><span class="en">Scoring for indoor, outdoor, field and custom faces</span></li>
+        <li><span class="de">Wettkampf-Uhr mit Ampel und Hupe, Satzsystem für das Match</span><span class="en">Competition clock with lights and horn, set system for matches</span></li>
+        <li><span class="de">Trainings- und Wettkampf-Tagebuch mit Auswertung</span><span class="en">Training and competition diary with analysis</span></li>
+        <li><span class="de">Vorbereitung, Packliste, geführtes Aufwärmen und Atemtakt</span><span class="en">Preparation, packing list, guided warm-up and breathing</span></li>
+      </ul>
+      <div class="tip"><span class="de"><b>APS Timer</b> für Wear-OS-Uhren: die Wettkampf-Uhr am Handgelenk, mit Hupe und Vibration.</span>
+        <span class="en"><b>APS Timer</b> for Wear OS watches: the competition clock on your wrist, with horn and vibration.</span></div>
+    </div>
+    <div class="shots two"><img src="shots/wertung.webp" width="600" height="1263" loading="lazy" alt="Wertung erfassen"><img src="shots/match.webp" width="600" height="1263" loading="lazy" alt="Satzsystem – Match"></div>
+  </div>
+</section>
+
+<section class="f">
+  <div class="wrap">
+    <div class="txt">
+      <div class="kicker"><span class="de">Wissen</span><span class="en">Knowledge</span></div>
+      <h2><span class="de">Verstehen, was man einstellt</span><span class="en">Understand what you adjust</span></h2>
+      <p><span class="de">Kurze, verständliche Artikel zu Tuning, Technik, Material und Training – direkt aus den Werkzeugen verlinkt.</span>
+         <span class="en">Short, clear articles on tuning, technique, equipment and training – linked right from the tools.</span></p>
+      <ul>
+        <li><span class="de">Schützen-Wissen mit Skizzen für Rechts- und Linkshänder</span><span class="en">Archer knowledge with sketches for right- and left-handers</span></li>
+        <li><span class="de">Regelwerk mit Klassen-Finder und Regel-Quiz</span><span class="en">Rules with class finder and rules quiz</span></li>
+        <li><span class="de">Trainer-Wissen: Symptom-Navigator, Beobachtungsraster, Übungsdatenbank</span><span class="en">Coach knowledge: symptom navigator, observation grid, exercise library</span></li>
+      </ul>
+    </div>
+    <div class="shots three"><img src="shots/wissen.webp" width="600" height="1263" loading="lazy" alt="Schützen-Wissen"><img src="shots/trainer.webp" width="600" height="1263" loading="lazy" alt="Trainer-Wissen"><img src="shots/regelwerk.webp" width="600" height="1263" loading="lazy" alt="Regelwerk"></div>
+  </div>
+</section>
+
 </main>
+
+<div class="boxes">
+  <div class="wrap">
+    <div class="box">
+      <h2><span class="de">Deine Daten bleiben bei dir</span><span class="en">Your data stays with you</span></h2>
+      <p><span class="de">Alles, was du einträgst, wird nur auf deinem Handy gespeichert. Kein Konto, keine Werbung, kein Tracking, keine Analyse – die App schickt nichts an uns.</span>
+         <span class="en">Everything you enter is stored on your phone only. No account, no ads, no tracking, no analytics – the app sends nothing to us.</span></p>
+      <a href="datenschutz.html"><span class="de">Datenschutzerklärung lesen ›</span><span class="en">Read the privacy policy ›</span></a>
+    </div>
+    <div class="box cta" id="tester">
+      <h2><span class="de">Mach mit beim Test</span><span class="en">Join the test</span></h2>
+      <p><span class="de">Die App ist im geschlossenen Test bei Google Play. Du hast ein Android-Handy und schießt Bogen? Schreib eine kurze E-Mail – du bekommst den Einladungslink.</span>
+         <span class="en">The app is in closed testing on Google Play. You have an Android phone and shoot a bow? Send a short e-mail and you will get the invitation link.</span></p>
+      <a class="btn btn-gold" href="mailto:archeryprecisionsuite@gmail.com?subject=APS%20Tester"><span class="de">E-Mail schreiben</span><span class="en">Send e-mail</span></a>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Christian Schmitz</span>
+    <a href="datenschutz.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a>
+    <a href="mailto:archeryprecisionsuite@gmail.com">archeryprecisionsuite@gmail.com</a>
+    <span class="sp"><span class="de">Gemacht von einem Bogenschützen für Bogenschützen.</span><span class="en">Made by an archer for archers.</span></span>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var l = b.getAttribute('data-set');
+      document.documentElement.setAttribute('data-l', l);
+      document.documentElement.lang = l;
+    });
+  });
+  if (document.documentElement.getAttribute('data-l') === 'en') document.documentElement.lang = 'en';
+</script>
 </body>
 </html>
