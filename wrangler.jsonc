@@ -1,0 +1,19 @@
+// Cloudflare-Einstellungen der APS-Website.
+// Hochladen: im Ordner website  →  npx wrangler deploy   (beim ersten Mal vorher: npx wrangler login)
+{
+  "name": "aps-website",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "send_email": [
+    { "name": "MAIL", "destination_address": "archeryprecisionsuite@gmail.com" }
+  ],
+  "routes": [
+    { "pattern": "archeryprecisionsuite.app", "custom_domain": true },
+    { "pattern": "www.archeryprecisionsuite.app", "custom_domain": true }
+  ]
+}
