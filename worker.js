@@ -101,6 +101,6 @@ function page(ok) {
   return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>APS</title><style>body{margin:0;background:#0c161b;color:#e7eff1;font:17px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;padding:20px}a{color:#67c9db}</style></head><body><div>' +
     (ok ? '<h1>Danke!</h1><p>Deine Anmeldung ist angekommen. Die Einladung kommt per E-Mail.</p>'
-        : '<h1>Das hat nicht geklappt</h1><p>Bitte prüfe die E-Mail-Adresse und das Häkchen zum Datenschutz – oder schreib an archeryprecisionsuite@gmail.com.</p>') +
+        : '<h1>Das hat nicht geklappt</h1><p>Bitte prüfe die E-Mail-Adresse und das Häkchen zum Datenschutz – oder schreib an support@archeryprecisionsuite.app.</p>') +
     '<p><a href="/">Zurück zur Startseite</a></p></div></body></html>';
 }
