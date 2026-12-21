@@ -50,6 +50,7 @@ async function tester(req, env) {
     '',
     'Google-Konto:   ' + email,
     'Name:           ' + (name || '–'),
+    'Telefon:        ' + (get('tel', 40) || '–'),
     'Bogenart(en):   ' + (bows.join(', ') || '–'),
     'Erfahrung:      ' + pick(LEVEL, get('level')),
     'Trainer/in:     ' + pick(COACH, get('coach')),
