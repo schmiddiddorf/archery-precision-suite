@@ -327,7 +327,7 @@
 
       <label class="fld"><span class="lbl"><span class="de">Telefonnummer (freiwillig)</span><span class="en">Phone number (optional)</span></span>
         <input type="tel" name="tel" maxlength="40" autocomplete="tel" inputmode="tel" placeholder="+49 …">
-        <small><span class="de">Nur für Rückfragen, falls dir ein Anruf oder eine Nachricht lieber ist.</span><span class="en">Only for questions, in case you prefer a call or a message.</span></small></label>
+        <small><span class="de">Mit Vorwahl. Nur für Rückfragen, falls deine E-Mail-Adresse nicht als Testkonto funktioniert – wird danach gelöscht.</span><span class="en">With area or country code. Only for questions in case your e-mail address does not work as a test account – deleted afterwards.</span></small></label>
 
       <fieldset class="fld"><legend class="lbl"><span class="de">Bogenart(en)</span><span class="en">Bow type(s)</span></legend>
         <div class="opts">
@@ -427,6 +427,10 @@
     var T = {
       email: ['Bitte gib eine gültige E-Mail-Adresse ein.', 'Please enter a valid e-mail address.'],
       consent: ['Bitte setze das Häkchen zum Datenschutz.', 'Please tick the privacy checkbox.'],
+      tel: ['Bitte gib die Telefonnummer mit Vorwahl ein (z. B. 0171 1234567 oder +49 171 1234567) – oder lass das Feld leer.',
+            'Please enter the phone number with area or country code (e.g. +44 7700 900123) – or leave the field empty.'],
+      link: ['Bitte keine Links in die Nachricht schreiben.', 'Please do not put links in the message.'],
+      js: ['Bitte lade die Seite neu und versuch es noch einmal.', 'Please reload the page and try again.'],
       fail: ['Das hat leider nicht geklappt. Bitte versuch es später noch einmal oder schreib an support@archeryprecisionsuite.app.',
              'Sorry, that did not work. Please try again later or write to support@archeryprecisionsuite.app.']
     };
@@ -436,6 +440,9 @@
       e.preventDefault(); err.hidden = true;
       var em = f.email, ok = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i.test(em.value.trim());
       if (!ok) { em.classList.add('bad'); em.focus(); return show('email'); }
+      var tv = f.tel.value.trim(), td = tv.replace(/\D/g, '');
+      if (tv && !(/^(\+|0)[\d\s\/().-]+$/.test(tv) && td.length >= 7 && td.length <= 15)) { f.tel.classList.add('bad'); f.tel.focus(); return show('tel'); }
+      if (/https?:|www\.|<a[\s>]|\[url|\b[a-z0-9-]+\.(com|net|org|ru|info|xyz|top|biz|io|app|de|site|online|shop|click)\b/i.test(f.msg.value)) { f.msg.classList.add('bad'); f.msg.focus(); return show('link'); }
       if (!f.consent.checked) { f.consent.closest('.chk').classList.add('bad'); return show('consent'); }
       f.lang.value = L();
       var b = f.querySelector('button'); b.disabled = true;
@@ -443,7 +450,7 @@
         .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
         .then(function (j) {
           if (j.ok) { f.hidden = true; done.hidden = false; }
-          else { show(j.msg === 'email' || j.msg === 'consent' ? j.msg : 'fail'); b.disabled = false; }
+          else { show(T[j.msg] ? j.msg : 'fail'); b.disabled = false; }
         })
         .catch(function () { show('fail'); b.disabled = false; });
     });

@@ -27,40 +27,51 @@ async function tester(req, env) {
   const wantsJson = (req.headers.get('accept') || '').includes('application/json');
   const reply = (ok, msg, status) => wantsJson
     ? Response.json({ ok, msg }, { status: status || (ok ? 200 : 400) })
-    : new Response(page(ok), { status: status || (ok ? 200 : 400), headers: { 'content-type': 'text/html; charset=utf-8' } });
+    : new Response(page(ok, msg), { status: status || (ok ? 200 : 400), headers: { 'content-type': 'text/html; charset=utf-8' } });
 
   let f;
   try { f = await req.formData(); } catch { return reply(false, 'form'); }
   const get = (k, max = 200) => String(f.get(k) || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
 
-  // Spam-Schutz: verstecktes Feld muss leer sein, Absenden frühestens 3 s nach dem Laden
+  // Spam-Schutz (Bots bekommen „ok“, es wird aber nichts verschickt):
+  // 1. verstecktes Feld muss leer sein
   if (get('website')) return reply(true, 'ok');
-  const t = Number(get('t'));
-  if (t && Date.now() - t < 3000) return reply(true, 'ok');
+  // 2. Zeitstempel + Sprache setzt nur das Skript der Seite – fehlen sie, wurde das Formular nicht über die Seite abgeschickt
+  const t = Number(get('t')), age = Date.now() - t;
+  if (!t || !['de', 'en'].includes(get('lang'))) return reply(false, 'js');
+  // 3. frühestens 3 s nach dem Laden, höchstens 1 Tag alt
+  if (age < 3000 || age > 86400000) return reply(true, 'ok');
+  // 4. Links in Name, Telefon oder Handymodell schreibt kein Mensch
+  const name = get('name', 80), tel = get('tel', 40), phone = get('phone', 80);
+  if ([name, tel, phone].some(hasLink)) return reply(true, 'ok');
+  // 5. Telefonnummer gleich Handymodell = Bot füllt alle Felder gleich
+  if (tel && tel === phone) return reply(true, 'ok');
 
   const email = get('email', 120);
   if (!/^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i.test(email)) return reply(false, 'email');
+  if (tel && !telOk(tel)) return reply(false, 'tel');
+  const msg = get('msg', 3000);
+  if (hasLink(msg)) return reply(false, 'link');
   if (f.get('consent') !== 'yes') return reply(false, 'consent');
 
   const pick = (map, v) => map[v] || '–';
   const bows = f.getAll('bow').map(v => BOWS[v]).filter(Boolean);
-  const name = get('name', 80);
   const lines = [
     'Neue Tester-Anmeldung über archeryprecisionsuite.app',
     '',
     'Google-Konto:   ' + email,
     'Name:           ' + (name || '–'),
-    'Telefon:        ' + (get('tel', 40) || '–'),
+    'Telefon:        ' + (tel || '–') + (tel ? '  (nach dem Eintragen in die Tester-Liste löschen)' : ''),
     'Bogenart(en):   ' + (bows.join(', ') || '–'),
     'Erfahrung:      ' + pick(LEVEL, get('level')),
     'Trainer/in:     ' + pick(COACH, get('coach')),
     'Gegenlesen:     ' + (f.get('review') === 'yes' ? 'Ja, hilft gern beim fachlichen Gegenlesen' : 'Nein'),
-    'Handy:          ' + (get('phone', 80) || '–'),
+    'Handy:          ' + (phone || '–'),
     'Wear-OS-Uhr:    ' + pick(WATCH, get('watch')),
     'Sprache:        ' + (get('lang') === 'en' ? 'Englisch' : 'Deutsch'),
     '',
     'Nachricht:',
-    get('msg', 3000) || '–',
+    msg || '–',
     '',
     '---',
     'Antworten geht direkt an den Tester. Nächster Schritt: Adresse in der Play Console in die Tester-Liste „APS Tester“ eintragen.'
@@ -95,13 +106,24 @@ function b64(s) {
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin);
 }
+// Link im Text? (http://, www., <a …>, [url], oder „irgendwas.com/…“)
+function hasLink(s) {
+  return /https?:|www\.|<a[\s>]|\[url|\b[a-z0-9-]+\.(com|net|org|ru|info|xyz|top|biz|io|app|de|site|online|shop|click)\b/i.test(s || '');
+}
+// Telefonnummer mit Vorwahl: beginnt mit +, 00 oder 0, 7–15 Ziffern, erlaubt Leerzeichen / - ( ) .
+function telOk(s) {
+  const d = s.replace(/\D/g, '');
+  return /^(\+|0)[\d\s\/().-]+$/.test(s) && d.length >= 7 && d.length <= 15;
+}
 function encWord(s) { return '=?UTF-8?B?' + b64(s) + '?='; }
 
 // Antwortseite, falls jemand ohne JavaScript absendet
-function page(ok) {
+function page(ok, msg) {
   return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>APS</title><style>body{margin:0;background:#0c161b;color:#e7eff1;font:17px/1.6 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;padding:20px}a{color:#67c9db}</style></head><body><div>' +
     (ok ? '<h1>Danke!</h1><p>Deine Anmeldung ist angekommen. Die Einladung kommt per E-Mail.</p>'
-        : '<h1>Das hat nicht geklappt</h1><p>Bitte prüfe die E-Mail-Adresse und das Häkchen zum Datenschutz – oder schreib an support@archeryprecisionsuite.app.</p>') +
+        : msg === 'js'
+          ? '<h1>Bitte JavaScript einschalten</h1><p>Das Formular funktioniert nur mit eingeschaltetem JavaScript – oder schreib an support@archeryprecisionsuite.app.</p>'
+          : '<h1>Das hat nicht geklappt</h1><p>Bitte prüfe deine Angaben (E-Mail-Adresse, Telefonnummer mit Vorwahl, keine Links, Häkchen zum Datenschutz) – oder schreib an support@archeryprecisionsuite.app.</p>') +
     '<p><a href="/">Zurück zur Startseite</a></p></div></body></html>';
 }
