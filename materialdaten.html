@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de" data-l="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Material-Daten teilen – Archery Precision Suite</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b242a">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<!-- Material-Datenbank: Hier fügt der Schütze den Text ein, den er in der App (Modul md) kopiert hat. Die App sendet nichts selbst.
+     Nichts wird auf der Website gespeichert – der Worker (POST /api/material) prüft das Format APS-MD-1 und schickt es per E-Mail an das APS-Postfach.
+     Sprache: ?l=en (Link aus der App) oder Browser-Sprache; nichts gespeichert. -->
+<script>
+  (function () {
+    var q = /[?&]l=(de|en)\b/.exec(location.search);
+    var l = q ? q[1] : (/^de/i.test(navigator.language || '') ? 'de' : 'en');
+    document.documentElement.setAttribute('data-l', l); document.documentElement.lang = l;
+  })();
+</script>
+<style>
+  :root{--bg:#0c161b;--card:#14242b;--bd:#22373f;--t:#e7eff1;--m:#9db2b8;--p:#0f4c5c;--pl:#1a6d80;--cy:#67c9db;--gold:#f2c94c;--bad:#ff8a80}
+  *{box-sizing:border-box}
+  html[data-l="de"] .en, html[data-l="en"] .de{display:none !important}
+  body{margin:0;background:var(--bg);color:var(--t);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{background:linear-gradient(135deg,#0f4c5c,#09333e);padding:22px 18px}
+  .wrap{max-width:720px;margin:0 auto}
+  header .top{display:flex;align-items:center;gap:12px}
+  header img{width:44px;height:44px}
+  header a.home{color:#fff;text-decoration:none;font-weight:700}
+  .lang{margin-left:auto;display:flex;border:1px solid rgba(255,255,255,.3);border-radius:999px;overflow:hidden}
+  .lang button{background:none;border:0;color:#cfe3e7;font:600 13px system-ui,sans-serif;padding:5px 11px;cursor:pointer}
+  html[data-l="de"] .lang [data-set="de"], html[data-l="en"] .lang [data-set="en"]{background:var(--pl);color:#fff}
+  h1{font-size:1.45rem;margin:16px 0 4px}
+  header p{margin:0;color:#cfe3e7}
+  main{padding:18px 16px 40px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:14px}
+  .card h2{font-size:1.05rem;margin:0 0 6px;color:var(--cy)}
+  .card p,.card li{margin:6px 0;color:var(--t)}
+  .muted{color:var(--m);font-size:.9rem}
+  textarea{width:100%;min-height:130px;background:#0f1d23;color:var(--t);border:1px solid var(--bd);border-radius:10px;padding:10px;font:13px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+  textarea.bad,.chk.bad{outline:2px solid var(--bad)}
+  .chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:.95rem;border-radius:8px;padding:2px}
+  .chk input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--pl)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:700 16px system-ui,sans-serif;cursor:pointer;background:var(--gold);color:#1d2b2f}
+  .btn:disabled{opacity:.6}
+  .err{color:var(--bad);margin:10px 0 0;font-weight:600}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:.9rem}
+  td{border-top:1px solid var(--bd);padding:5px 4px;vertical-align:top}
+  td:first-child{color:var(--m);width:45%}
+  a{color:var(--cy)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <a class="home" href="/"><img src="logo.svg" alt=""></a>
+      <a class="home" href="/">Archery Precision Suite</a>
+      <div class="lang"><button type="button" data-set="de">DE</button><button type="button" data-set="en">EN</button></div>
+    </div>
+    <h1><span class="de">Material-Daten teilen</span><span class="en">Share equipment data</span></h1>
+    <p><span class="de">Danke, dass du beim Aufbau der Material-Datenbank hilfst!</span><span class="en">Thank you for helping to build the equipment database!</span></p>
+  </div>
+</header>
+<main class="wrap">
+  <div class="card">
+    <h2><span class="de">So geht’s</span><span class="en">How it works</span></h2>
+    <ol>
+      <li><span class="de">In der App unter „Material-Datenbank“ auswählen, was du teilen willst, und „Kopieren“ tippen.</span><span class="en">In the app, open “Equipment database”, choose what you want to share and tap “Copy”.</span></li>
+      <li><span class="de">Hier unten ins Feld einfügen (lange tippen → Einfügen).</span><span class="en">Paste it into the field below (long tap → Paste).</span></li>
+      <li><span class="de">Einwilligung ankreuzen und senden.</span><span class="en">Tick the consent box and send.</span></li>
+    </ol>
+    <p class="muted"><span class="de">Wir fragen keinen Namen und keine E-Mail-Adresse ab. Die Werte nutzen wir, um die Berechnungen der App (Spine, Pfeilgeschwindigkeit, Visiermarken) zu verbessern.</span>
+      <span class="en">We do not ask for a name or e-mail address. We use the values to improve the app’s calculations (spine, arrow speed, sight marks).</span></p>
+  </div>
+
+  <form class="card" id="mform" action="/api/material" method="post" novalidate>
+    <h2><span class="de">Deine Daten</span><span class="en">Your data</span></h2>
+    <textarea name="data" id="mdata" maxlength="4000" spellcheck="false" autocomplete="off" placeholder="fmt;bowType;…&#10;APS-MD-1;Recurve;…"></textarea>
+    <div id="mprev"></div>
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <input type="hidden" name="t"><input type="hidden" name="lang">
+    <label class="chk"><input type="checkbox" name="consent" value="yes"><span><span class="de">Ich bin einverstanden, dass diese Material-Daten gespeichert und anonym ausgewertet werden, um die App zu verbessern. Mehr in der <a href="datenschutz.html#materialdaten">Datenschutzerklärung</a>.</span><span class="en">I agree that this equipment data is stored and evaluated anonymously to improve the app. More in the <a href="datenschutz.html#materialdaten">privacy policy</a>.</span></span></label>
+    <div class="err" id="merr" hidden></div>
+    <button class="btn" type="submit"><span class="de">Senden</span><span class="en">Send</span></button>
+  </form>
+  <div class="card" id="mdone" hidden>
+    <h2><span class="de">Danke!</span><span class="en">Thank you!</span></h2>
+    <p><span class="de">Deine Material-Daten sind angekommen.</span><span class="en">Your equipment data has arrived.</span></p>
+    <p><a href="/"><span class="de">Zur Startseite</span><span class="en">To the home page</span></a></p>
+  </div>
+  <p class="muted"><a href="datenschutz.html"><span class="de">Datenschutz</span><span class="en">Privacy</span></a> · © 2026 Christian Schmitz</p>
+</main>
+<script>
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.addEventListener('click', function () { var l = b.getAttribute('data-set'); document.documentElement.setAttribute('data-l', l); document.documentElement.lang = l; });
+  });
+  (function () {
+    var f = document.getElementById('mform'), ta = document.getElementById('mdata'), prev = document.getElementById('mprev');
+    var err = document.getElementById('merr'), done = document.getElementById('mdone');
+    f.t.value = Date.now();
+    var L = function () { return document.documentElement.getAttribute('data-l'); };
+    var T = {
+      fmt: ['Das sieht nicht wie der Text aus der App aus. Bitte in der App erneut „Kopieren“ tippen und hier einfügen.', 'This does not look like the text from the app. Please tap “Copy” in the app again and paste it here.'],
+      consent: ['Bitte setze das Häkchen zur Einwilligung.', 'Please tick the consent box.'],
+      js: ['Bitte lade die Seite neu und versuch es noch einmal.', 'Please reload the page and try again.'],
+      fail: ['Das hat leider nicht geklappt. Bitte versuch es später noch einmal.', 'Sorry, that did not work. Please try again later.']
+    };
+    function show(k) { err.textContent = T[k][L() === 'en' ? 1 : 0]; err.hidden = false; }
+    function parse(s) {
+      var ln = String(s || '').trim().split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (ln.length !== 2) return null;
+      var k = ln[0].split(';'), v = ln[1].split(';');
+      if (k[0] !== 'fmt' || !/^APS-MD-\d+$/.test(v[0]) || k.length !== v.length || k.length < 2) return null;
+      return { k: k.slice(1), v: v.slice(1) };
+    }
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+    ta.addEventListener('input', function () {
+      ta.classList.remove('bad'); err.hidden = true;
+      var d = parse(ta.value);
+      prev.innerHTML = d ? '<p class="muted"><span class="de">Das wird gesendet (' + d.k.length + ' Werte):</span><span class="en">This will be sent (' + d.k.length + ' values):</span></p><table>' +
+        d.k.map(function (k, i) { return '<tr><td>' + esc(k) + '</td><td>' + esc(d.v[i]) + '</td></tr>'; }).join('') + '</table>' : '';
+    });
+    f.addEventListener('input', function (e) { if (e.target.closest('.chk')) e.target.closest('.chk').classList.remove('bad'); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); err.hidden = true;
+      if (!parse(ta.value)) { ta.classList.add('bad'); ta.focus(); return show('fmt'); }
+      if (!f.consent.checked) { f.consent.closest('.chk').classList.add('bad'); return show('consent'); }
+      f.lang.value = L();
+      var b = f.querySelector('button'); b.disabled = true;
+      fetch(f.action, { method: 'POST', body: new FormData(f), headers: { accept: 'application/json' } })
+        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+        .then(function (j) {
+          if (j.ok) { f.hidden = true; done.hidden = false; }
+          else { show(T[j.msg] ? j.msg : 'fail'); b.disabled = false; }
+        })
+        .catch(function () { show('fail'); b.disabled = false; });
+    });
+  })();
+</script>
+</body>
+</html>
