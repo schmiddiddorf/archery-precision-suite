@@ -7,3 +7,5 @@ worker.js
 wrangler.jsonc
 img
 hochladen.cmd
+schema.sql
+admin-src

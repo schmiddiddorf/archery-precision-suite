@@ -7,8 +7,20 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
+  // Ohne workers.dev-/Vorschau-Adressen: /admin ist nur über die eigene Domain (Cloudflare Access) erreichbar.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Verwaltung /admin: Cloudflare Access (Team + Audience der Anwendung) – der Worker prüft die Anmeldung zusätzlich selbst.
+  "vars": {
+    "ACCESS_TEAM": "calm-waterfall-3e62.cloudflareaccess.com",
+    "ACCESS_AUD": "fa6a939b4ed325f44e7eaa0b4ed64e36a9c9a5e63365476da9304dabc3ca99ef"
+  },
+  // Material-Datenbank (EU), Tabelle siehe schema.sql
+  "d1_databases": [
+    { "binding": "DB", "database_name": "aps-material", "database_id": "f887ccb9-51d1-4590-b062-b67e37bf7ce4" }
+  ],
   "send_email": [
     { "name": "MAIL", "destination_address": "archeryprecisionsuite@gmail.com" }
   ],

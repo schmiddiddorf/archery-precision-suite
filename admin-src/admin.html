@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>APS Material-Datenbank – Verwaltung</title>
+<!-- Verwaltung der Material-Daten (vom Worker unter /admin ausgeliefert, nur nach Cloudflare-Access-Anmeldung).
+     Daten: GET /admin/api/list · POST save/delete/rename/import (JSON + Kopf x-aps: 1). Original bleibt unverändert, Korrekturen in edit.
+     Faustwerte der Auswertung wie in der App: Spine ≈ 28000 / wirksames Zuggewicht (ps_pfeilsetup), Geschwindigkeit wie APS.arrowSpeed (aps-core). -->
+<style>
+:root{--bg:#0c161b;--c:#13232a;--c2:#1a2e36;--bd:#2a434d;--t:#e7eff1;--m:#9db3ba;--p:#67c9db;--pb:#0f4c5c;--ok:#5cc28a;--w:#e5b94e;--e:#e57373}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.45 system-ui,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#09333e,#0f4c5c);padding:14px 16px}
+header h1{margin:0;font-size:19px}
+header p{margin:2px 0 0;color:#cfe3e8;font-size:13px}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--bd);position:sticky;top:0;background:var(--bg);z-index:5}
+nav button,.chip{background:var(--c2);color:var(--t);border:1px solid var(--bd);border-radius:999px;padding:6px 13px;font:inherit;font-weight:600;cursor:pointer}
+nav button.on,.chip.on{background:var(--pb);border-color:var(--p)}
+main{padding:14px 16px 60px;max-width:1300px;margin:0 auto}
+.card{background:var(--c);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 8px;font-size:16px}
+.muted{color:var(--m);font-size:12.5px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+input,select,textarea{background:var(--c2);color:var(--t);border:1px solid var(--bd);border-radius:8px;padding:7px 9px;font:inherit}
+input[type=checkbox]{accent-color:var(--p);width:17px;height:17px;padding:0}
+textarea{width:100%;min-height:140px;font:12px/1.4 ui-monospace,Consolas,monospace}
+.btn{background:var(--pb);color:#fff;border:1px solid var(--p);border-radius:8px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}
+.btn.sec{background:var(--c2);border-color:var(--bd);color:var(--t)}
+.btn.red{background:#7a2626;border-color:var(--e)}
+.tw{overflow:auto;border:1px solid var(--bd);border-radius:10px;max-height:75vh}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{background:var(--c2);position:sticky;top:0;cursor:pointer;user-select:none;font-size:12px;color:var(--m)}
+th.s{color:var(--p)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--c2)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.st{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700}
+.st-neu{background:#3a3214;color:var(--w)}.st-ok{background:#163a28;color:var(--ok)}.st-ex{background:#3a1a1a;color:var(--e)}
+.dup{color:var(--w);font-size:11px;font-weight:700;margin-left:4px}
+.ell{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto;z-index:20}
+.dlg.open{display:flex}
+.dlg .box{background:var(--c);border:1px solid var(--bd);border-radius:14px;padding:16px;width:min(760px,100%)}
+.fr{display:grid;grid-template-columns:minmax(150px,1fr) 2fr auto;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd)}
+.fr .k{font-size:13px}.fr .k small{display:block;color:var(--m);font-size:11px}
+.fr .o{grid-column:2/4;font-size:11.5px;color:var(--w)}
+.fr input{width:100%}
+.x{background:none;border:0;color:var(--m);font-size:17px;cursor:pointer;padding:2px 6px}
+.vals label{display:flex;gap:9px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--bd);cursor:pointer}
+.vals label.sim{border-left:3px solid var(--w);padding-left:7px}
+.vals .c{margin-left:auto;color:var(--m)}
+.hb{display:grid;grid-template-columns:130px 1fr 40px;gap:8px;align-items:center;margin:4px 0}
+.hb i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--p)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:14px}
+.grid2>*,main>*{min-width:0}
+svg text{fill:var(--m);font-size:13px}
+.tip{position:fixed;pointer-events:none;background:#0a1216;border:1px solid var(--bd);border-radius:8px;padding:6px 9px;font-size:12px;display:none;z-index:30;max-width:260px}
+.kpi{display:flex;gap:18px;flex-wrap:wrap;margin:4px 0 8px;font-size:12.5px;color:var(--m)}.kpi b{font-size:18px;display:block;color:var(--t)}
+@media (max-width:640px){.fr{grid-template-columns:1fr auto}.fr input{grid-column:1/2}.fr .o{grid-column:1/3}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>APS Material-Datenbank</h1><p id="hdInfo">lädt …</p></header>
+<nav id="nav">
+  <button data-v="list" class="on">Einsendungen</button>
+  <button data-v="unify">Vereinheitlichen</button>
+  <button data-v="eval">Auswertung</button>
+  <button data-v="io">Import &amp; Export</button>
+</nav>
+<main id="main"></main>
+<div class="dlg" id="dlg"><div class="box" id="dlgBox"></div></div>
+<div class="tip" id="tip"></div>
+<script>
+'use strict';
+// ---------- Felder (wie im APS-Schützenprofil) ----------
+const F = [
+ ['bowType','Bogentyp',''],['bow','Bogen-Modell',''],['riser','Mittelteil',''],['riserLength','Mittelteil-Länge','Zoll'],['limbs','Wurfarme',''],
+ ['limbMaterial','Wurfarm-Material',''],['drawWeight','Zuggewicht nominal / Peak','lbs'],['letOff','Let-off','%'],['cams','Cams / Module',''],
+ ['limbLength','Wurfarm-Länge','Zoll'],['bowLength','Bogengröße / Achsabstand','Zoll'],['drawWeightFingers','Zuggewicht auf den Fingern','lbs'],
+ ['drawLength','Auszug','Zoll'],['arrowRest','Pfeilauflage',''],['restHeight','Auflage Höhe','mm'],['restSide','Auflage Seite','mm'],
+ ['limbBoltTop','Wurfarmschraube oben','Umdr.'],['limbBoltBottom','Wurfarmschraube unten','Umdr.'],['tiller','Tiller (Split)','mm'],
+ ['clicker','Klicker-Position','mm'],['braceHeight','Standhöhe','cm'],['nockPoint','Nockpunktüberhöhung','mm'],['dLoop','D-Loop-Länge','mm'],
+ ['stringMaterial','Sehnen-Material',''],['stringStrands','Stranganzahl',''],['stringLength','Sehnen-Länge','Zoll'],['serving','Mittelwicklung',''],
+ ['buttonModel','Button-Modell',''],['buttonSpring','Button-Feder',''],['buttonTension','Button-Vorspannung','Umdr.'],['buttonPosition','Button-Position','mm'],
+ ['arrow','Pfeil-Modell',''],['arrowSpine','Spine',''],['arrowOd','Außendurchmesser','mm'],['arrowId','Innendurchmesser','mm'],['pointType','Spitzenart',''],
+ ['pointInsert','Insert / Fitting',''],['arrowLength','Pfeil-Länge','Zoll'],['arrowGpi','GPI','gn/Zoll'],['pointWeight','Spitzengewicht','gn'],
+ ['arrowExtra','Zusatzgewicht','gn'],['arrowWeight','Gesamtgewicht','gn'],['arrowBalance','Schwerpunkt','Zoll'],['arrowFoc','FOC','%'],
+ ['arrowSpeed','Pfeilgeschwindigkeit','fps'],['stabModel','Stabi Marke / Typ',''],['stabLongLen','Frontstabi Länge','Zoll'],['stabLongWeight','Frontstabi Gewichte','oz'],
+ ['stabSideLen','Seitenstäbe Länge','Zoll'],['stabSideWeight','Seitenstäbe Gewichte','oz'],['vbarAngle','V-Bar horizontal','°'],['vbarAngleV','V-Bar vertikal','°'],
+ ['extender','Extender','Zoll'],['riserWeights','Gewichte am Mittelteil',''],['dampers','Dämpfer',''],['sight','Visier-Modell',''],['sightExtension','Ausleger-Stellung',''],
+ ['sightPin','Korn',''],['peep','Peep',''],['peepHeight','Peep-Abstand','mm'],['sightScale','Visierskala',''],['clicksPerRev','Klicks/Umdr. Höhe',''],
+ ['clicksPerRevSide','Klicks/Umdr. Seite',''],['eyeToSight','Abstand Auge–Visier','cm'],['eyeToArrow','Abstand Auge–Pfeil','cm'],['tab','Tab / Release','']
+];
+const FL = Object.fromEntries(F.map(f => [f[0], f]));
+const ORDER = Object.fromEntries(F.map((f, i) => [f[0], i]));
+const ord = k => k in ORDER ? ORDER[k] : 999;
+const lbl = k => FL[k] ? FL[k][1] : k;
+const unit = k => FL[k] ? FL[k][2] : '';
+const STL = {neu: 'neu', ok: 'geprüft', ex: 'ausgeschlossen'};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : NaN; };
+const fmtN = (n, d) => isFinite(n) ? n.toLocaleString('de-DE', {maximumFractionDigits: d == null ? 1 : d}) : '–';
+const day = ts => new Date(ts).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+const $ = s => document.querySelector(s);
+
+let rows = [], view = ['list', 'unify', 'eval', 'io'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'list', sort = {k: 'id', d: -1}, flt = {bow: '', st: '', q: ''}, unifyKey = 'arrow', evalEx = true;
+
+// ---------- Daten ----------
+function eff(r){ const o = Object.assign({}, r.orig); for (const [k, v] of Object.entries(r.edit || {})) { if (v === '') delete o[k]; else o[k] = v; } return o; }
+async function load(){
+  try {
+    const r = await fetch('/admin/api/list', {cache: 'no-store', credentials: 'same-origin'});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.msg || r.status);
+    const hc = {};
+    j.rows.forEach(x => { hc[x.hash] = (hc[x.hash] || 0) + 1; });
+    rows = j.rows.map(x => Object.assign(x, {v: eff(x), dup: !!x.hash && hc[x.hash] > 1}));
+  } catch (e) { $('#main').innerHTML = '<div class="card">Laden fehlgeschlagen: ' + esc(e.message) + ' – Seite neu laden (evtl. Anmeldung abgelaufen).</div>'; return; }
+  const c = {neu: 0, ok: 0, ex: 0}; rows.forEach(r => { c[r.status] = (c[r.status] || 0) + 1; });
+  $('#hdInfo').textContent = rows.length + ' Einsendungen · ' + c.neu + ' neu · ' + c.ok + ' geprüft · ' + c.ex + ' ausgeschlossen';
+  render();
+}
+async function api(path, body){
+  const r = await fetch('/admin/api/' + path, {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json', 'x-aps': '1'}, body: JSON.stringify(body)});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!j.ok) { alert('Fehler: ' + (j.msg || r.status)); throw new Error('api'); }
+  return j;
+}
+const dwOf = v => num(v.drawWeightFingers) > 0 ? num(v.drawWeightFingers) : num(v.drawWeight);
+
+// ---------- Ansichten ----------
+function render(){
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  history.replaceState(null, '', '#' + view);
+  ({list: rList, unify: rUnify, eval: rEval, io: rIo})[view]();
+}
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; render(); } });
+
+// Einsendungen
+const COLS = [['id','Nr',r => r.id,1],['ts','Eingang',r => r.ts,0],['bowType','Bogen',r => r.v.bowType],['riser','Mittelteil',r => r.v.riser],
+  ['limbs','Wurfarme',r => r.v.limbs],['dw','Zuggew. lbs',r => dwOf(r.v),1],['drawLength','Auszug "',r => num(r.v.drawLength),1],['arrow','Pfeil',r => r.v.arrow],
+  ['arrowSpine','Spine',r => r.v.arrowSpine],['arrowLength','Länge "',r => num(r.v.arrowLength),1],['arrowSpeed','fps',r => num(r.v.arrowSpeed),1],
+  ['n','Werte',r => Object.keys(r.v).length,1],['status','Status',r => r.status]];
+function filtered(){
+  const q = flt.q.trim().toLowerCase();
+  return rows.filter(r => (!flt.bow || r.v.bowType === flt.bow) && (!flt.st || r.status === flt.st)
+    && (!q || Object.values(r.v).concat([r.note, r.id]).join(' ').toLowerCase().includes(q)));
+}
+function rList(){
+  const bows = [...new Set(rows.map(r => r.v.bowType).filter(Boolean))].sort();
+  const col = COLS.find(c => c[0] === sort.k) || COLS[0];
+  const list = filtered().sort((a, b) => {
+    let x = col[2](a), y = col[2](b);
+    const nx = typeof x === 'number' && isFinite(x), ny = typeof y === 'number' && isFinite(y);
+    if (nx && ny) return (x - y) * sort.d;
+    if (nx !== ny) return nx ? -1 : 1;                       // leere Werte immer unten
+    x = String(x == null ? '' : x); y = String(y == null ? '' : y);
+    if (!x !== !y) return x ? -1 : 1;
+    return x.localeCompare(y, 'de', {numeric: true}) * sort.d;
+  });
+  $('#main').innerHTML = `<div class="card">
+    <div class="bar"><button class="chip${flt.bow ? '' : ' on'}" data-bow="">Alle</button>${bows.map(b => `<button class="chip${flt.bow === b ? ' on' : ''}" data-bow="${esc(b)}">${esc(b)}</button>`).join('')}</div>
+    <div class="bar"><select id="fSt"><option value="">alle Status</option>${Object.entries(STL).map(([k, v]) => `<option value="${k}"${flt.st === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      <input id="fQ" type="search" placeholder="Suche in allen Werten …" value="${esc(flt.q)}" style="flex:1;min-width:180px">
+      <span class="muted">${list.length} von ${rows.length}</span></div>
+    ${rows.length ? `<div class="tw"><table><thead><tr>${COLS.map(c => `<th data-k="${c[0]}" class="${sort.k === c[0] ? 's' : ''}">${esc(c[1])}${sort.k === c[0] ? (sort.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+    <tbody>${list.map(r => `<tr data-id="${r.id}">${COLS.map(c => {
+      const v = c[2](r);
+      if (c[0] === 'ts') return `<td>${day(r.ts)}${r.src === 'import' ? ' <span class="muted">(Import)</span>' : ''}</td>`;
+      if (c[0] === 'status') return `<td><span class="st st-${esc(r.status)}">${STL[r.status] || esc(r.status)}</span>${r.dup ? '<span class="dup" title="gleiche Werte mehrfach">doppelt</span>' : ''}${Object.keys(r.edit || {}).length ? ' <span class="muted" title="bearbeitet">✎</span>' : ''}</td>`;
+      return `<td class="${c[3] ? 'n' : 'ell'}" title="${esc(v)}">${typeof v === 'number' ? (isFinite(v) ? fmtN(v, 2) : '') : esc(v || '')}</td>`;
+    }).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Noch keine Einsendungen. Sobald jemand auf archeryprecisionsuite.app/materialdaten etwas absendet, erscheint es hier.</p>'}
+  </div>`;
+  $('#main').querySelectorAll('[data-bow]').forEach(b => b.onclick = () => { flt.bow = b.dataset.bow; rList(); });
+  $('#fSt').onchange = e => { flt.st = e.target.value; rList(); };
+  $('#fQ').oninput = e => { flt.q = e.target.value; clearTimeout(rList.t); rList.t = setTimeout(() => { rList(); const i = $('#fQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
+  $('#main').querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.k; sort = {k, d: sort.k === k ? -sort.d : (k === 'id' || k === 'ts' ? -1 : 1)}; rList(); });
+  $('#main').querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => openRow(+tr.dataset.id));
+}
+
+// Einzelansicht
+function openRow(id){
+  const r = rows.find(x => x.id === id); if (!r) return;
+  const keys = [...new Set(Object.keys(r.orig).concat(Object.keys(r.edit || {})))].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b));
+  const free = F.filter(f => !keys.includes(f[0]));
+  const box = $('#dlgBox');
+  box.innerHTML = `<div class="bar" style="justify-content:space-between"><h2 style="margin:0">Einsendung Nr. ${r.id}</h2><button class="x" id="dX" title="Schließen">✕</button></div>
+    <p class="muted">Eingang ${day(r.ts)} · ${esc(r.fmt)} · Sprache ${r.lang === 'en' ? 'Englisch' : 'Deutsch'}${r.src === 'import' ? ' · aus Mail übernommen' : ''}${r.dup ? ' · <b style="color:var(--w)">gleiche Werte gibt es mehrfach</b>' : ''}<br>
+    Leeres Feld = Wert entfernen. Das Original bleibt gespeichert („↺“ stellt es wieder her).</p>
+    <div id="dF">${keys.map(k => frow(k, r)).join('')}</div>
+    <div class="bar" style="margin-top:10px"><select id="dAddK"><option value="">+ Feld hinzufügen …</option>${free.map(f => `<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select></div>
+    <div class="bar"><label>Status <select id="dSt">${Object.entries(STL).map(([k, v]) => `<option value="${k}"${r.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <textarea id="dNote" placeholder="Eigene Notiz (z. B. „Spine passt nicht zur Länge“)" style="min-height:60px;font:inherit">${esc(r.note)}</textarea>
+    <div class="bar" style="margin-top:12px;justify-content:space-between"><button class="btn red" id="dDel">Löschen</button>
+      <span><button class="btn sec" id="dCan">Abbrechen</button> <button class="btn" id="dSave">Speichern</button></span></div>`;
+  $('#dlg').classList.add('open');
+  const close = () => $('#dlg').classList.remove('open');
+  $('#dX').onclick = $('#dCan').onclick = close;
+  box.onclick = e => {
+    const b = e.target.closest('[data-reset]'); if (!b) return;
+    const k = b.dataset.reset, inp = box.querySelector(`input[data-k="${k}"]`); inp.value = r.orig[k] == null ? '' : r.orig[k]; inp.dispatchEvent(new Event('input', {bubbles: true}));
+  };
+  box.oninput = e => {
+    const inp = e.target.closest('input[data-k]'); if (!inp) return;
+    const k = inp.dataset.k, o = box.querySelector(`[data-o="${k}"]`), ch = (r.orig[k] == null ? '' : r.orig[k]) !== inp.value.trim();
+    if (o) o.style.display = ch ? '' : 'none';
+  };
+  $('#dAddK').onchange = e => { const k = e.target.value; if (!k) return; $('#dF').insertAdjacentHTML('beforeend', frow(k, r)); e.target.querySelector(`option[value="${k}"]`).remove(); e.target.value = ''; box.querySelector(`input[data-k="${k}"]`).focus(); };
+  $('#dSave').onclick = async () => {
+    const edit = {};
+    box.querySelectorAll('input[data-k]').forEach(inp => {
+      const k = inp.dataset.k, v = inp.value.trim();
+      if (k in r.orig) { if (v !== r.orig[k]) edit[k] = v; } else if (v !== '') edit[k] = v;
+    });
+    await api('save', {id: r.id, edit, status: $('#dSt').value, note: $('#dNote').value});
+    close(); load();
+  };
+  $('#dDel').onclick = async () => {
+    if (!confirm('Einsendung Nr. ' + r.id + ' endgültig löschen?\n(Zum Beiseitelegen lieber Status „ausgeschlossen“ wählen.)')) return;
+    await api('delete', {id: r.id}); close(); load();
+  };
+}
+function frow(k, r){
+  const o = r.orig[k], v = k in (r.edit || {}) ? r.edit[k] : (o == null ? '' : o), ch = o !== undefined ? v !== o : v !== '';
+  return `<div class="fr"><div class="k">${esc(lbl(k))}${unit(k) ? ' <span class="muted">' + esc(unit(k)) + '</span>' : ''}<small>${esc(k)}${FL[k] ? '' : ' · unbekanntes Feld'}</small></div>
+    <input data-k="${esc(k)}" value="${esc(v)}">
+    ${o !== undefined ? `<button class="x" data-reset="${esc(k)}" title="Original wiederherstellen">↺</button>` : '<span></span>'}
+    <div class="o" data-o="${esc(k)}" style="${ch ? '' : 'display:none'}">Original: ${o !== undefined ? (esc(o) || '(leer)') : '(neu hinzugefügt)'}</div></div>`;
+}
+$('#dlg').addEventListener('click', e => { if (e.target.id === 'dlg') $('#dlg').classList.remove('open'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#dlg').classList.remove('open'); });
+
+// Vereinheitlichen
+const normV = s => String(s).toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+function rUnify(){
+  const textKeys = {};
+  rows.forEach(r => Object.entries(r.v).forEach(([k, v]) => { if (/[a-zäöü]/i.test(v)) textKeys[k] = (textKeys[k] || 0) + 1; }));
+  const keys = Object.keys(textKeys).sort((a, b) => ord(a) - ord(b) || a.localeCompare(b));
+  if (!keys.includes(unifyKey)) unifyKey = keys[0] || '';
+  const cnt = {};
+  rows.forEach(r => { const v = r.v[unifyKey]; if (v != null && v !== '') cnt[v] = (cnt[v] || 0) + 1; });
+  const vals = Object.keys(cnt).sort((a, b) => normV(a).localeCompare(normV(b)) || cnt[b] - cnt[a]);
+  const nc = {}; vals.forEach(v => { nc[normV(v)] = (nc[normV(v)] || 0) + 1; });
+  $('#main').innerHTML = `<div class="card"><h2>Schreibweisen vereinheitlichen</h2>
+    <p class="muted">Feld wählen, gleiche Dinge mit verschiedener Schreibweise anhaken, richtige Schreibweise eintragen, „Umbenennen“. Gelb markiert = fast gleiche Schreibweise (nur Groß-/Kleinschreibung, Leerzeichen oder Bindestriche verschieden). Die Originale bleiben gespeichert.</p>
+    ${keys.length ? `<div class="bar"><select id="uK">${keys.map(k => `<option value="${k}"${k === unifyKey ? ' selected' : ''}>${esc(lbl(k))} (${textKeys[k]})</option>`).join('')}</select></div>` : ''}
+    ${vals.length ? `<div class="vals">${vals.map(v => `<label class="${nc[normV(v)] > 1 ? 'sim' : ''}"><input type="checkbox" value="${esc(v)}"><span>${esc(v)}</span><span class="c">${cnt[v]}×</span></label>`).join('')}</div>
+    <div class="bar" style="margin-top:12px"><input id="uTo" placeholder="Richtige Schreibweise" style="flex:1;min-width:200px"><button class="btn" id="uGo">Umbenennen</button></div>` : '<p class="muted">Noch keine Text-Werte.</p>'}</div>`;
+  if ($('#uK')) $('#uK').onchange = e => { unifyKey = e.target.value; rUnify(); };
+  if (!$('#uTo')) return;
+  $('#main').querySelectorAll('.vals input').forEach(c => c.onchange = () => {
+    const sel = [...$('#main').querySelectorAll('.vals input:checked')].map(x => x.value);
+    if (sel.length && !$('#uTo').dataset.own) $('#uTo').value = sel.sort((a, b) => cnt[b] - cnt[a])[0];
+  });
+  $('#uTo').oninput = e => { e.target.dataset.own = e.target.value ? '1' : ''; };
+  $('#uGo').onclick = async () => {
+    const from = [...$('#main').querySelectorAll('.vals input:checked')].map(x => x.value), to = $('#uTo').value.trim();
+    if (!from.length || !to) { alert('Bitte Werte anhaken und die richtige Schreibweise eintragen.'); return; }
+    const n = from.reduce((s, v) => s + cnt[v], 0);
+    if (!confirm(`${n} Einsendung(en): „${lbl(unifyKey)}“ → „${to}“?`)) return;
+    const j = await api('rename', {key: unifyKey, from, to});
+    await load(); alert(j.n + ' Einsendung(en) geändert.');
+  };
+}
+
+// ---------- Auswertung ----------
+// Spine-Faustregel wie im Pfeil-Setup der App
+function spineCheck(v){
+  const c = v.bowType === 'Compound', L = num(v.arrowLength), pt = num(v.pointWeight) > 0 ? num(v.pointWeight) : 100, dl = num(v.drawLength);
+  let W = c ? num(v.drawWeight) : num(v.drawWeightFingers);
+  if (!(W > 0) && !c && num(v.drawWeight) > 0) W = num(v.drawWeight) + 2 * ((dl > 0 ? dl : 28) - 28);
+  const m = String(v.arrowSpine || '').match(/\d+(?:[.,]\d+)?/); if (!m) return null;
+  let sp = num(m[0]);
+  if (/#|lb/i.test(v.arrowSpine) || sp < 150) return null;   // Holzpfeile in lbs – nicht vergleichbar
+  if (!(L > 0 && W > 0)) return null;
+  let E = W + 5 * (L - 28) + 0.15 * (pt - 100); if (c) E *= 1.2;
+  return E > 5 ? {E, sp, rec: 28000 / E} : null;
+}
+// Geschwindigkeits-Schätzung wie APS.arrowSpeed
+const SPEED = {Recurve: [0.55, 80, 8.75], Blankbogen: [0.55, 80, 8.5], Jagdrecurve: [0.54, 100, 8], Langbogen: [0.50, 150, 7], Compound: [0.79, 90, 7], Sonstiger: [0.53, 100, 8]};
+const LIMBF = {'Holz': 1.4, 'Glasfaser/Holz': 1.15, 'Carbon/Holz': 1.0, 'Carbon/Schaum': 0.9, 'Vollcarbon': 0.85};
+function speedEst(v){
+  const t = SPEED[v.bowType] ? v.bowType : 'Recurve', M = SPEED[t];
+  const dl = num(v.drawLength) > 0 ? num(v.drawLength) : 28;
+  let F = t === 'Compound' ? num(v.drawWeight) : num(v.drawWeightFingers);
+  if (!(F > 0)) { F = num(v.drawWeight); if (F > 0 && t !== 'Compound') F += 2 * (dl - 28); }
+  let aw = num(v.arrowWeight);
+  if (!(aw > 0)) { const len = num(v.arrowLength), gpi = num(v.arrowGpi), pt = num(v.pointWeight), ex = num(v.arrowExtra); if (len > 0 && gpi > 0) aw = len * gpi + (pt > 0 ? pt : 0) + (ex >= 0 ? ex : 20); }
+  if (!(F > 0 && aw > 0)) return null;
+  const brace = num(v.braceHeight) > 0 ? num(v.braceHeight) / 2.54 : M[2], stroke = dl - brace;
+  if (!(stroke > 5)) return null;
+  const E = M[0] * F * stroke / 12, mv = M[1] * (LIMBF[v.limbMaterial] || 1), KE = E * aw / (aw + mv);
+  return {fps: Math.sqrt(KE * 450240 / aw), aw, F};
+}
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN;
+function rEval(){
+  const use = rows.filter(r => !(evalEx && r.status === 'ex'));
+  // Bogenarten
+  const bc = {}; use.forEach(r => { const b = r.v.bowType || '(ohne Bogentyp)'; bc[b] = (bc[b] || 0) + 1; });
+  const bl = Object.entries(bc).sort((a, b) => b[1] - a[1]), bmax = Math.max(1, ...bl.map(x => x[1]));
+  // Kombinationen
+  const comb = {};
+  use.forEach(r => {
+    const v = r.v; if (!(v.riser || v.limbs) || !v.arrow) return;
+    const dl = num(v.drawLength), k = [v.bowType || '–', v.riser || '–', v.limbs || '–', isFinite(dl) ? (Math.round(dl * 2) / 2).toLocaleString('de-DE') + '"' : '–', v.arrow, v.arrowSpine || '–'].join(' · ');
+    (comb[k] = comb[k] || []).push(v);
+  });
+  const cl = Object.entries(comb).sort((a, b) => b[1].length - a[1].length).slice(0, 25);
+  const avg = (a, f) => mean(a.map(f).filter(n => n > 0));
+  // Spine
+  const sp = use.map(r => ({r, s: spineCheck(r.v)})).filter(x => x.s);
+  const inBand = sp.filter(x => Math.abs(x.s.sp / x.s.rec - 1) <= 0.07).length;
+  const med = a => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const spMed = med(sp.map(x => x.s.sp / x.s.rec));
+  // Geschwindigkeit
+  const vs = use.map(r => ({r, m: num(r.v.arrowSpeed), e: speedEst(r.v)})).filter(x => x.m > 0 && x.e);
+  const vdev = {}; vs.forEach(x => { const b = x.r.v.bowType || '–'; (vdev[b] = vdev[b] || []).push(x.m / x.e.fps - 1); });
+  const pct = x => (x >= 0 ? '+' : '') + fmtN(x * 100, 1) + ' %';
+  $('#main').innerHTML = `<div class="bar"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="eEx"${evalEx ? ' checked' : ''}> ausgeschlossene nicht mitzählen</label><span class="muted">${use.length} Einsendungen ausgewertet</span></div>
+  <div class="grid2">
+    <div class="card"><h2>Bogenarten</h2>${bl.length ? bl.map(([b, n]) => `<div class="hb"><span class="ell">${esc(b)}</span><i style="width:${(n / bmax * 100).toFixed(1)}%"></i><span class="muted">${n}</span></div>`).join('') : '<p class="muted">Noch keine Daten.</p>'}</div>
+    <div class="card"><h2>Spine gegen wirksames Zuggewicht</h2>
+      <p class="muted">Punkte = eingesandte Pfeile. Linie = Faustregel der App (Spine ≈ 28000 ÷ wirksames Zuggewicht, gepunktet ±7 %). Wirksames Zuggewicht = Zuggewicht auf den Fingern + 5 lbs je Zoll Pfeil über 28" + 0,15 lbs je gn Spitze über 100 (Compound × 1,2).</p>
+      ${sp.length ? `<div class="kpi"><span><b>${sp.length}</b>Pfeile</span><span><b>${Math.round(inBand / sp.length * 100)} %</b>im Band ±7 %</span><span><b>${pct(spMed - 1)}</b>Median (+ = weicher als Faustregel)</span></div><div id="chSp"></div>` : '<p class="muted">Noch keine Einsendung mit Spine, Pfeillänge und Zuggewicht.</p>'}</div>
+    <div class="card"><h2>Pfeilgeschwindigkeit: gemessen gegen Schätzung</h2>
+      <p class="muted">Nur Einsendungen mit eingetragener Geschwindigkeit. Schätzung wie in der App (Zuggewicht, Auszug, Standhöhe, Pfeilgewicht, Wurfarm-Material). Gestrichelte Diagonale = Schätzung stimmt genau.</p>
+      ${vs.length ? `<div class="kpi">${Object.entries(vdev).map(([b, a]) => `<span><b>${pct(mean(a))}</b>${esc(b)} (${a.length})</span>`).join('')}</div><div id="chV"></div><p class="muted">+ = schneller als geschätzt. Liegt eine Bogenart mit vielen Einsendungen deutlich daneben, sollte ihr Kennwert in der App (SPEED_MODEL in aps-core.js) angepasst werden.</p>` : '<p class="muted">Noch keine Einsendung mit gemessener Geschwindigkeit.</p>'}</div>
+  </div>
+  <div class="card"><h2>Häufigste Kombinationen</h2><p class="muted">Bogenart · Mittelteil · Wurfarme · Auszug (auf ½" gerundet) · Pfeil · Spine. Erst nach dem Vereinheitlichen der Schreibweisen aussagekräftig. Zeile antippen = Einsendungen dazu.</p>
+    ${cl.length ? `<div class="tw"><table><thead><tr><th>Kombination</th><th>Anzahl</th><th>Ø Zuggew.</th><th>Ø Pfeillänge</th><th>Ø Spitze</th><th>Ø fps</th></tr></thead><tbody>${cl.map(([k, a]) => `<tr data-q="${esc(a[0].arrow)}"><td class="ell" style="max-width:520px" title="${esc(k)}">${esc(k)}</td><td class="n">${a.length}</td><td class="n">${fmtN(avg(a, dwOf))}</td><td class="n">${fmtN(avg(a, v => num(v.arrowLength)), 2)}</td><td class="n">${fmtN(avg(a, v => num(v.pointWeight)), 0)}</td><td class="n">${fmtN(avg(a, v => num(v.arrowSpeed)), 0)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Noch keine Einsendung mit Mittelteil/Wurfarmen und Pfeil.</p>'}</div>`;
+  $('#eEx').onchange = e => { evalEx = e.target.checked; rEval(); };
+  $('#main').querySelectorAll('tr[data-q]').forEach(tr => tr.onclick = () => { flt = {bow: '', st: '', q: tr.dataset.q}; view = 'list'; render(); });
+  if (sp.length) scatter($('#chSp'), sp.map(x => ({x: x.s.E, y: x.s.sp, id: x.r.id,
+    tip: `Nr. ${x.r.id}: ${esc(x.r.v.arrow || 'Pfeil')} · Spine ${esc(x.r.v.arrowSpine)}<br>wirksam ${fmtN(x.s.E)} lbs → Faustregel ${Math.round(x.s.rec)}`})),
+    {xl: 'wirksames Zuggewicht (lbs)', yl: 'Spine', curve: x => 28000 / x, band: 0.07});
+  if (vs.length) scatter($('#chV'), vs.map(x => ({x: x.e.fps, y: x.m, id: x.r.id,
+    tip: `Nr. ${x.r.id}: ${esc(x.r.v.bowType || '')}<br>gemessen ${fmtN(x.m, 0)} fps · geschätzt ${fmtN(x.e.fps, 0)} fps<br>${fmtN(x.e.F)} lbs · ${fmtN(x.e.aw, 0)} gn`})),
+    {xl: 'geschätzt (fps)', yl: 'gemessen (fps)', curve: x => x, square: true});
+}
+// Streudiagramm (SVG): eine Reihe + Vergleichslinie (grau gestrichelt); Punkt antippen/darüberfahren = Werte, Doppelklick = Einsendung öffnen
+function scatter(el, pts, o){
+  const W = 520, H = 330, l = 58, r = 14, t = 12, b = 40;
+  let x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x)), y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y));
+  if (o.square) { x0 = y0 = Math.min(x0, y0); x1 = y1 = Math.max(x1, y1); }
+  const pad = (a, c) => { const d = (c - a) || Math.max(1, Math.abs(a) * 0.1); return [a - d * 0.08, c + d * 0.08]; };
+  [x0, x1] = pad(x0, x1); [y0, y1] = pad(y0, y1);
+  if (o.square) { y0 = x0; y1 = x1; }
+  else if (o.curve) for (let i = 0; i <= 40; i++) { const y = o.curve(x0 + (x1 - x0) * i / 40); if (isFinite(y)) { y0 = Math.min(y0, y * (1 - (o.band || 0))); y1 = Math.max(y1, y * (1 + (o.band || 0))); } }
+  const X = x => l + (x - x0) / (x1 - x0) * (W - l - r), Y = y => H - b - (y - y0) / (y1 - y0) * (H - t - b);
+  const ticks = (a, c) => { const s = Math.pow(10, Math.floor(Math.log10((c - a) / 5))), m = [1, 2, 5, 10].find(k => (c - a) / (s * k) <= 6) * s, out = []; for (let v = Math.ceil(a / m) * m; v <= c + 1e-9; v += m) out.push(+v.toFixed(6)); return out; };
+  const line = (f, k) => { let d = ''; for (let i = 0; i <= 60; i++) { const x = x0 + (x1 - x0) * i / 60, y = f(x) * (k || 1); if (isFinite(y) && y >= y0 && y <= y1) d += (d ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(y).toFixed(1); } return d; };
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(o.yl)} gegen ${esc(o.xl)}">`;
+  ticks(y0, y1).forEach(v => { s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a434d" stroke-width="1"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtN(v, 0)}</text>`; });
+  ticks(x0, x1).forEach(v => { s += `<text x="${X(v)}" y="${H - b + 16}" text-anchor="middle">${fmtN(v, 0)}</text>`; });
+  s += `<text x="${(l + W - r) / 2}" y="${H - 6}" text-anchor="middle">${esc(o.xl)}</text><text transform="translate(13 ${(t + H - b) / 2}) rotate(-90)" text-anchor="middle">${esc(o.yl)}</text>`;
+  if (o.band) s += `<path d="${line(o.curve, 1 + o.band)}" stroke="#9db3ba" stroke-width="1" fill="none" stroke-dasharray="2 4" opacity=".7"/><path d="${line(o.curve, 1 - o.band)}" stroke="#9db3ba" stroke-width="1" fill="none" stroke-dasharray="2 4" opacity=".7"/>`;
+  if (o.curve) s += `<path d="${line(o.curve)}" stroke="#9db3ba" stroke-width="2" fill="none" stroke-dasharray="6 4"/>`;
+  pts.forEach((p, i) => { s += `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="5" fill="#67c9db" stroke="#13232a" stroke-width="2" data-i="${i}" style="cursor:pointer"/>`; });
+  el.innerHTML = s + '</svg><p class="muted" style="margin:4px 0 0">Punkt antippen = Werte · Doppelklick = Einsendung öffnen</p>';
+  const tip = $('#tip');
+  el.querySelectorAll('circle').forEach(c => {
+    const p = pts[+c.dataset.i];
+    const show = () => { tip.innerHTML = p.tip; tip.style.display = 'block'; const bx = c.getBoundingClientRect(); tip.style.left = Math.max(4, Math.min(innerWidth - 270, bx.right + 8)) + 'px'; tip.style.top = Math.max(4, bx.top - 6) + 'px'; c.setAttribute('r', 7); };
+    const hide = () => { tip.style.display = 'none'; c.setAttribute('r', 5); };
+    c.addEventListener('pointerenter', show); c.addEventListener('pointerleave', hide); c.addEventListener('click', show);
+    c.addEventListener('dblclick', () => { hide(); openRow(p.id); });
+  });
+}
+document.addEventListener('scroll', () => { $('#tip').style.display = 'none'; }, true);
+
+// ---------- Import & Export ----------
+function rIo(){
+  $('#main').innerHTML = `<div class="card"><h2>Export (CSV für Excel)</h2>
+    <p class="muted">Eine Zeile je Einsendung, alle Felder als Spalten. Trennzeichen Semikolon, Zahlen mit Punkt wie eingesandt (in Excel ggf. „Daten → Aus Text/CSV“ mit Dezimaltrennzeichen Punkt).</p>
+    <div class="bar"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="xEx" checked> ausgeschlossene weglassen</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="xOrig"> Originalwerte statt deiner Korrekturen</label></div>
+    <button class="btn" id="xGo">CSV herunterladen</button></div>
+  <div class="card"><h2>Import aus Mails</h2>
+    <p class="muted">Für Einsendungen, die nur per Mail kamen. Aus der Mail den Teil „CSV (zum Sammeln)“ kopieren – die zwei Zeilen „fmt;…“ und „APS-MD-1;…“. Mehrere Mails einfach untereinander einfügen. Schon vorhandene (gleiche Werte) werden übersprungen.</p>
+    <textarea id="iTx" placeholder="fmt;bowType;…&#10;APS-MD-1;Recurve;…"></textarea>
+    <div class="bar" style="margin-top:8px"><label>Eingangsdatum <input type="date" id="iD"></label><button class="btn" id="iGo">Importieren</button><span class="muted" id="iRes"></span></div></div>`;
+  $('#xGo').onclick = () => {
+    const o = $('#xOrig').checked, list = rows.filter(r => !($('#xEx').checked && r.status === 'ex')).sort((a, b) => a.id - b.id);
+    const keys = [...new Set(list.flatMap(r => Object.keys(o ? r.orig : r.v)))].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b));
+    const q = v => { v = String(v == null ? '' : v); return /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const lines = [['nr', 'eingang', 'status', 'quelle', 'format', 'notiz'].concat(keys).join(';')];
+    list.forEach(r => { const v = o ? r.orig : r.v; lines.push([r.id, new Date(r.ts).toISOString().slice(0, 16).replace('T', ' '), STL[r.status] || r.status, r.src, r.fmt, r.note].concat(keys.map(k => v[k])).map(q).join(';')); });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'}));
+    a.download = 'APS_Materialdaten_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  $('#iGo').onclick = async () => {
+    const text = $('#iTx').value; if (!text.trim()) return;
+    const d = $('#iD').value, ts = d ? new Date(d + 'T12:00').getTime() : 0;
+    const j = await api('import', {text, ts});
+    $('#iRes').textContent = `${j.n} übernommen` + (j.dup ? ` · ${j.dup} schon vorhanden` : '') + (j.bad ? ` · ${j.bad} fehlerhaft` : '');
+    if (j.n) { $('#iTx').value = ''; load(); }
+  };
+}
+load();
+</script>
+</body>
+</html>

@@ -1,8 +1,12 @@
 // APS Website – Cloudflare Worker
 // Liefert die statischen Seiten aus (ASSETS) und nimmt das Tester-Formular (POST /api/tester) sowie eingefügte Material-Daten (POST /api/material) an.
-// Die Angaben werden NICHT gespeichert, sondern nur per Cloudflare Email Routing an die APS-Adresse geschickt.
+// Tester-Angaben werden NICHT gespeichert, nur per Cloudflare Email Routing an die APS-Adresse geschickt.
+// Material-Daten werden in der D1-Datenbank „aps-material“ (EU, Binding DB, Tabelle in schema.sql) gespeichert + Benachrichtigung per Mail.
+// /admin = Verwaltung der Material-Daten: geschützt durch Cloudflare Access (Anwendung „archeryprecisionsuite.app/admin“);
+// der Worker prüft zusätzlich das Access-Token (Signatur, Audience ACCESS_AUD, Team ACCESS_TEAM) – ohne gültiges Token kein Zugriff.
 // Voraussetzung: Email Routing für archeryprecisionsuite.app aktiv, Zieladresse bestätigt.
 import { EmailMessage } from 'cloudflare:email';
+import ADMIN_HTML from './admin-src/admin.html';
 
 const FROM = 'formular@archeryprecisionsuite.app';
 const TO = 'archeryprecisionsuite@gmail.com';
@@ -23,6 +27,7 @@ export default {
       if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       return material(req, env);
     }
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin(req, env, url);
     return env.ASSETS.fetch(req);
   }
 };
@@ -133,19 +138,16 @@ async function material(req, env) {
 
   const ln = get('data', 4000).split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   if (ln.length !== 2) return reply(false, 'fmt');
-  const k = ln[0].split(';'), v = ln[1].split(';');
-  if (k[0] !== 'fmt' || !/^APS-MD-\d+$/.test(v[0]) || k.length !== v.length || k.length < 2 || k.length > 120) return reply(false, 'fmt');
-  const fmt = v[0], keys = k.slice(1), vals = v.slice(1).map(x => x.slice(0, 80));
-  const seen = {};
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i], val = vals[i];
-    if (!/^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(key) || seen[key] || MD_NEVER.includes(key)) return reply(false, 'fmt');
-    seen[key] = 1;
-    if (key in MD_UNIT && !/^[+-]?\d+(\.\d+)?$/.test(val)) return reply(false, 'fmt');
-    if (hasLink(val)) return reply(false, 'fmt');
-  }
+  const md = parseMd(ln[0], ln[1]);
+  if (!md) return reply(false, 'fmt');
+  const { fmt, keys, vals } = md;
+
+  // speichern (Datenbank) – klappt das nicht, kommt die Mail trotzdem (Import im /admin möglich)
+  let nr = 0;
+  try { nr = await mdInsert(env, md, get('lang'), 'web', Date.now()); } catch (e) { console.log('db failed', e && e.message); }
 
   const lines = ['Neue Material-Daten über archeryprecisionsuite.app/materialdaten', '',
+    nr ? 'Gespeichert als Nr. ' + nr + ' – ansehen unter https://archeryprecisionsuite.app/admin' : 'ACHTUNG: nicht in der Datenbank gespeichert – CSV unten im /admin unter „Import“ einfügen.', '',
     'Format:   ' + fmt, 'Sprache:  ' + (get('lang') === 'en' ? 'Englisch' : 'Deutsch'), 'Werte:    ' + keys.length, ''];
   keys.forEach((key, i) => {
     const u = MD_UNIT[key], known = key in MD_UNIT || MD_TEXT.includes(key);
@@ -170,10 +172,128 @@ async function material(req, env) {
     await env.MAIL.send(new EmailMessage(FROM, TO, raw));
   } catch (e) {
     console.log('send failed', e && e.message);
-    return reply(false, 'send', 502);
+    if (!nr) return reply(false, 'send', 502);
   }
   return reply(true, 'ok');
 }
+
+// Zwei CSV-Zeilen (fmt;… / APS-MD-n;…) prüfen → {fmt, keys, vals} oder null
+function parseMd(l1, l2) {
+  const k = String(l1).trim().split(';'), v = String(l2).trim().split(';');
+  if (k[0] !== 'fmt' || !/^APS-MD-\d+$/.test(v[0]) || k.length !== v.length || k.length < 2 || k.length > 120) return null;
+  const fmt = v[0], keys = k.slice(1), vals = v.slice(1).map(x => x.trim().slice(0, 80));
+  const seen = {};
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i], val = vals[i];
+    if (!/^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(key) || seen[key] || MD_NEVER.includes(key)) return null;
+    seen[key] = 1;
+    if (key in MD_UNIT && !/^[+-]?\d+(\.\d+)?$/.test(val)) return null;
+    if (hasLink(val)) return null;
+  }
+  return { fmt, keys, vals };
+}
+async function mdHash(o) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]))));
+  return [...new Uint8Array(d)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function mdInsert(env, md, lang, src, ts) {
+  if (!env.DB) return 0;
+  const o = {};
+  md.keys.forEach((k, i) => { o[k] = md.vals[i]; });
+  const r = await env.DB.prepare('INSERT INTO sub (ts, fmt, lang, src, orig, hash) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(ts, md.fmt, lang === 'en' ? 'en' : 'de', src, JSON.stringify(o), await mdHash(o)).run();
+  return (r.meta && r.meta.last_row_id) || 0;
+}
+
+// ---------- Verwaltung /admin ----------
+async function admin(req, env, url) {
+  const dev = env.DEV_NOAUTH === '1' && ['localhost', '127.0.0.1'].includes(url.hostname);   // nur lokaler Test (wrangler dev --var DEV_NOAUTH:1)
+  if (!dev && !(await accessOk(req, env))) return new Response('Kein Zugriff.', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  const sec = { 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
+  if ((url.pathname === '/admin' || url.pathname === '/admin/') && req.method === 'GET')
+    return new Response(ADMIN_HTML, { headers: Object.assign({ 'content-type': 'text/html; charset=utf-8' }, sec) });
+  const json = (o, status) => Response.json(o, { status: status || 200, headers: sec });
+  if (!env.DB) return json({ ok: false, msg: 'Datenbank fehlt' }, 500);
+  const api = url.pathname.slice('/admin/api/'.length);
+  if (!url.pathname.startsWith('/admin/api/')) return new Response('Nicht gefunden', { status: 404 });
+  if (api === 'list' && req.method === 'GET') {
+    const r = await env.DB.prepare('SELECT id, ts, fmt, lang, src, orig, edit, status, note, hash FROM sub ORDER BY id DESC').all();
+    return json({ ok: true, rows: (r.results || []).map(x => Object.assign(x, { orig: jp(x.orig), edit: jp(x.edit) })) });
+  }
+  // Schreiben nur per POST mit JSON + eigenem Kopf (andere Seiten können das im Browser nicht nachmachen)
+  if (req.method !== 'POST' || req.headers.get('x-aps') !== '1') return json({ ok: false, msg: 'Anfrage abgelehnt' }, 400);
+  let b;
+  try { b = await req.json(); } catch { return json({ ok: false, msg: 'JSON' }, 400); }
+  const id = Math.floor(Number(b.id)) || 0;
+  if (api === 'save') {
+    const st = ['neu', 'ok', 'ex'].includes(b.status) ? b.status : 'neu';
+    const ed = {};
+    if (b.edit && typeof b.edit === 'object') for (const [k, v] of Object.entries(b.edit)) if (/^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(k)) ed[k] = String(v == null ? '' : v).slice(0, 120);
+    await env.DB.prepare('UPDATE sub SET edit = ?, status = ?, note = ? WHERE id = ?').bind(JSON.stringify(ed), st, String(b.note || '').slice(0, 1000), id).run();
+    return json({ ok: true });
+  }
+  if (api === 'delete') {
+    await env.DB.prepare('DELETE FROM sub WHERE id = ?').bind(id).run();
+    return json({ ok: true });
+  }
+  if (api === 'rename') {   // Schreibweisen vereinheitlichen: alle Einsendungen, deren (bearbeiteter) Wert in from steht, bekommen to
+    const key = String(b.key || ''), from = Array.isArray(b.from) ? b.from.map(String) : [], to = String(b.to == null ? '' : b.to).trim().slice(0, 120);
+    if (!/^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(key) || !from.length) return json({ ok: false, msg: 'Angaben fehlen' }, 400);
+    const r = await env.DB.prepare('SELECT id, orig, edit FROM sub').all();
+    const upd = [];
+    for (const x of r.results || []) {
+      const o = jp(x.orig), e = jp(x.edit), cur = key in e ? e[key] : o[key];
+      if (cur == null || cur === '' || cur === to || !from.includes(cur)) continue;
+      if (o[key] === to) delete e[key]; else e[key] = to;
+      upd.push(env.DB.prepare('UPDATE sub SET edit = ? WHERE id = ?').bind(JSON.stringify(e), x.id));
+    }
+    if (upd.length) await env.DB.batch(upd);
+    return json({ ok: true, n: upd.length });
+  }
+  if (api === 'import') {   // CSV-Paare (z. B. aus den Benachrichtigungs-Mails) übernehmen
+    const ln = String(b.text || '').slice(0, 400000).split(/\r?\n/).map(x => x.trim());
+    let n = 0, bad = 0, dup = 0;
+    const ts = Number(b.ts) > 0 ? Number(b.ts) : Date.now();
+    for (let i = 0; i < ln.length - 1; i++) {
+      if (!ln[i].startsWith('fmt;')) continue;
+      const md = parseMd(ln[i], ln[i + 1]);
+      if (!md) { bad++; continue; }
+      i++;
+      const o = {}; md.keys.forEach((k, j) => { o[k] = md.vals[j]; });
+      if (await env.DB.prepare('SELECT 1 FROM sub WHERE hash = ? LIMIT 1').bind(await mdHash(o)).first()) { dup++; continue; }
+      await mdInsert(env, md, 'de', 'import', ts); n++;
+    }
+    return json({ ok: true, n, bad, dup });
+  }
+  return json({ ok: false, msg: 'Unbekannt' }, 404);
+}
+function jp(s) { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+
+// Cloudflare-Access-Token prüfen (RS256, Schlüssel von https://<Team>/cdn-cgi/access/certs, 1 h zwischengespeichert)
+let CERTS = null, CERTS_AT = 0;
+async function accessOk(req, env) {
+  try {
+    const tok = req.headers.get('cf-access-jwt-assertion') || '';
+    if (!tok || !env.ACCESS_TEAM || !env.ACCESS_AUD) return false;
+    const [h, p, s] = tok.split('.');
+    if (!h || !p || !s) return false;
+    const hd = JSON.parse(b64uText(h)), pl = JSON.parse(b64uText(p));
+    if (hd.alg !== 'RS256') return false;
+    const aud = Array.isArray(pl.aud) ? pl.aud : [pl.aud];
+    const now = Date.now() / 1000;
+    if (!aud.includes(env.ACCESS_AUD) || pl.iss !== 'https://' + env.ACCESS_TEAM || !(pl.exp > now) || (pl.nbf && pl.nbf > now + 60)) return false;
+    if (!CERTS || Date.now() - CERTS_AT > 3600000) {
+      const r = await fetch('https://' + env.ACCESS_TEAM + '/cdn-cgi/access/certs');
+      CERTS = (await r.json()).keys || []; CERTS_AT = Date.now();
+    }
+    let jwk = CERTS.find(k => k.kid === hd.kid);
+    if (!jwk) { CERTS = null; return false; }
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64uBytes(s), new TextEncoder().encode(h + '.' + p));
+  } catch (e) { console.log('access check', e && e.message); return false; }
+}
+function b64uBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+function b64uText(s) { return new TextDecoder().decode(b64uBytes(s)); }
 
 function b64(s) {
   const bytes = new TextEncoder().encode(s);

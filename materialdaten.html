@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b242a">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <!-- Material-Datenbank: Hier fügt der Schütze den Text ein, den er in der App (Modul md) kopiert hat. Die App sendet nichts selbst.
-     Nichts wird auf der Website gespeichert – der Worker (POST /api/material) prüft das Format APS-MD-1 und schickt es per E-Mail an das APS-Postfach.
+     Der Worker (POST /api/material) prüft das Format APS-MD-1, speichert die Werte in der D1-Datenbank aps-material (EU, ohne IP) und schickt eine Benachrichtigung ans APS-Postfach. Verwaltung: /admin (Cloudflare Access).
      Sprache: ?l=en (Link aus der App) oder Browser-Sprache; nichts gespeichert. -->
 <script>
   (function () {
