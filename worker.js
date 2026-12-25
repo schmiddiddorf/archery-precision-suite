@@ -140,12 +140,14 @@ const MD_UNIT = {
   riserLength: 'Zoll', drawWeight: 'lbs', letOff: '%', limbLength: 'Zoll', bowLength: 'Zoll', drawWeightFingers: 'lbs', drawLength: 'Zoll',
   restHeight: 'mm', restSide: 'mm', limbBoltTop: 'Umdr.', limbBoltBottom: 'Umdr.', tiller: 'mm', clicker: 'mm', braceHeight: 'cm', nockPoint: 'mm',
   dLoop: 'mm', stringStrands: '', stringLength: 'Zoll', buttonTension: 'Umdr.', buttonPosition: 'mm', arrowOd: 'mm', arrowId: 'mm',
-  arrowLength: 'Zoll', arrowGpi: 'gn/Zoll', pointWeight: 'gn', arrowExtra: 'gn', arrowWeight: 'gn', arrowBalance: 'Zoll', arrowFoc: '%',
+  arrowLength: 'Zoll', fletchLength: 'Zoll', sightUnitMm: 'mm', arrowGpi: 'gn/Zoll', pointWeight: 'gn', arrowExtra: 'gn', arrowWeight: 'gn', arrowBalance: 'Zoll', arrowFoc: '%',
   arrowSpeed: 'fps', stabLongLen: 'Zoll', stabLongWeight: 'oz', stabSideLen: 'Zoll', stabSideWeight: 'oz', vbarAngle: '°', vbarAngleV: '°',
   extender: 'Zoll', peepHeight: 'mm', clicksPerRev: '', clicksPerRevSide: '', eyeToSight: 'cm', eyeToArrow: 'cm'
 };
 const MD_TEXT = ['bowType', 'bow', 'riser', 'limbs', 'limbMaterial', 'cams', 'arrowRest', 'stringMaterial', 'serving', 'buttonModel', 'buttonSpring',
-  'arrow', 'arrowSpine', 'pointType', 'pointInsert', 'stabModel', 'riserWeights', 'dampers', 'sight', 'sightExtension', 'sightPin', 'peep', 'sightScale', 'tab'];
+  'arrow', 'arrowSpine', 'fletchType', 'pointType', 'pointInsert', 'stabModel', 'riserWeights', 'dampers', 'sight', 'sightExtension', 'sightPin', 'peep', 'sightScale', 'tab'];
+// Visiermarken: sm<Meter> / sy<Yards> = eigene Marke je Entfernung (Zahl, Skala des Schützen)
+const MD_MARK = /^s[my]\d{1,3}$/;
 const MD_NEVER = ['name', 'notes', 'email', 'mail', 'tel', 'phone'];
 
 async function material(req, env) {
@@ -177,7 +179,7 @@ async function material(req, env) {
     'Bitte die CSV-Zeilen unten im /admin unter „Import & Export → Import aus Mails“ einfügen.', '',
     'Format:   ' + fmt, 'Sprache:  ' + (get('lang') === 'en' ? 'Englisch' : 'Deutsch'), 'Werte:    ' + keys.length, ''];
   keys.forEach((key, i) => {
-    const u = MD_UNIT[key], known = key in MD_UNIT || MD_TEXT.includes(key);
+    const u = MD_UNIT[key], known = key in MD_UNIT || MD_TEXT.includes(key) || MD_MARK.test(key);
     lines.push((key + ':').padEnd(20) + vals[i] + (u ? ' ' + u : '') + (known ? '' : '   (unbekanntes Feld)'));
   });
   lines.push('', '--- CSV (zum Sammeln) ---', ln[0], ln[1]);
@@ -201,7 +203,7 @@ function parseMd(l1, l2) {
     const key = keys[i], val = vals[i];
     if (!/^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(key) || seen[key] || MD_NEVER.includes(key)) return null;
     seen[key] = 1;
-    if (key in MD_UNIT && !/^[+-]?\d+(\.\d+)?$/.test(val)) return null;
+    if ((key in MD_UNIT || MD_MARK.test(key)) && !/^[+-]?\d+(\.\d+)?$/.test(val)) return null;
   }
   return { fmt, keys, vals };
 }
