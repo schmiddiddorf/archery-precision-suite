@@ -164,6 +164,7 @@ async function material(req, env) {
   const md = parseMd(ln[0], ln[1]);
   if (!md) return reply(false, 'fmt');
   const { fmt, keys, vals } = md;
+  if (vals.some(mdJunk)) { console.log('material: verworfen (Link/Code)'); return reply(true, 'ok'); }
 
   // speichern (Datenbank) – klappt das nicht, kommt die Mail trotzdem (Import im /admin möglich)
   let nr = 0;
@@ -201,10 +202,28 @@ function parseMd(l1, l2) {
     if (!/^[a-zA-Z][a-zA-Z0-9]{1,30}$/.test(key) || seen[key] || MD_NEVER.includes(key)) return null;
     seen[key] = 1;
     if (key in MD_UNIT && !/^[+-]?\d+(\.\d+)?$/.test(val)) return null;
-    if (hasLink(val)) return null;
   }
   return { fmt, keys, vals };
 }
+// Link oder Code in einem Wert? Solche Einsendungen werden still verworfen (Absender sieht „Danke“, gespeichert wird nichts).
+// Echte Material-Werte (z. B. „Formula Xi 25'“, „Velos 38#“, „X10 / 500“) bestehen den Test – Test: node scripts/test/mdjunktest.mjs website/worker.js (im App-Repo).
+const MD_JUNK = [
+  /<\s*[a-z!\/?%]/i,                                       // HTML-Tags, <!--, <?php, <%
+  /&(#x?[0-9a-f]+|[a-z]{2,8});/i,                            // HTML-Zeichencodes &#60; &lt;
+  /%[0-9a-f]{2}/i,                                           // URL-verschlüsselt %3C %27
+  /\\(x[0-9a-f]{2}|u[0-9a-f]{4}|[0-7]{3})/i,                 // \x3c \u003c
+  /\b(javascript|vbscript)\s*:|\bdata\s*:\s*[a-z]+\//i,      // javascript:  data:text/html
+  /\bon[a-z]{3,}\s*=/i,                                      // onerror= onload=
+  /\$\{|\{\{|\}\}|<%|%>|`/,                                  // ${…} {{…}} Vorlagen, Backticks
+  /\b(eval|alert|prompt|confirm|fetch|require|exec|system|passthru|base64_decode)\s*\(/i,
+  /\b(document|window|process)\s*\.\s*[a-z]/i,
+  /\bselect\b[\s\S]*\bfrom\b|\bunion\b[\s\S]*\bselect\b|\binsert\s+into\b|\bdelete\s+from\b|\b(drop|alter|truncate)\s+(table|database)\b|\bupdate\s+\w+\s+set\b/i,
+  /\b(or|and)\s+['"]?\w+['"]?\s*=\s*['"]?\w+/i,              // or 1=1, or 'a'='a'
+  /'\s*(or|and)\b|;\s*--|--\s*$|\/\*|\*\//i,                 // ' or …  -- Kommentar  /* */
+  /\.\.[\/\\]|etc\/passwd|cmd\.exe|powershell|\/bin\/(ba)?sh\b/i,
+  /\|\s*(sh|bash|cmd|nc|curl|wget|php|python|perl)\b|&&|\$\(/i   // Shell: | sh  &&  $(…)
+];
+function mdJunk(v) { return hasLink(v) || MD_JUNK.some(rx => rx.test(v)); }
 async function mdHash(o) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]))));
   return [...new Uint8Array(d)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -270,7 +289,7 @@ async function admin(req, env, url) {
     for (let i = 0; i < ln.length - 1; i++) {
       if (!ln[i].startsWith('fmt;')) continue;
       const md = parseMd(ln[i], ln[i + 1]);
-      if (!md) { bad++; continue; }
+      if (!md || md.vals.some(mdJunk)) { bad++; continue; }
       i++;
       const o = {}; md.keys.forEach((k, j) => { o[k] = md.vals[j]; });
       if (await env.DB.prepare('SELECT 1 FROM sub WHERE hash = ? LIMIT 1').bind(await mdHash(o)).first()) { dup++; continue; }
