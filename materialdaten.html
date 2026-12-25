@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b242a">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <!-- Material-Datenbank: Hier fügt der Schütze den Text ein, den er in der App (Modul md) kopiert hat. Die App sendet nichts selbst.
-     Der Worker (POST /api/material) prüft das Format APS-MD-1, speichert die Werte in der D1-Datenbank aps-material (EU, ohne IP) und schickt eine Benachrichtigung ans APS-Postfach. Verwaltung: /admin (Cloudflare Access).
+     Werte aus der App kommen per #d=<Base64url> (bleibt im Browser) oder per Einfügen. Der Worker (POST /api/material) prüft das Format APS-MD-1, speichert die Werte in der D1-Datenbank aps-material (EU, ohne IP) und schickt eine Benachrichtigung ans APS-Postfach. Verwaltung: /admin (Cloudflare Access).
      Sprache: ?l=en (Link aus der App) oder Browser-Sprache; nichts gespeichert. -->
 <script>
   (function () {
@@ -67,8 +67,10 @@
   <div class="card">
     <h2><span class="de">So geht’s</span><span class="en">How it works</span></h2>
     <ol>
-      <li><span class="de">In der App unter „Material-Datenbank“ auswählen, was du teilen willst, und „Kopieren“ tippen.</span><span class="en">In the app, open “Equipment database”, choose what you want to share and tap “Copy”.</span></li>
-      <li><span class="de">Hier unten ins Feld einfügen (lange tippen → Einfügen).</span><span class="en">Paste it into the field below (long tap → Paste).</span></li>
+      <li><span class="de">In der App unter „Material-Datenbank“ auswählen, was du teilen willst, und „Auf der Website teilen“ tippen – die Werte stehen dann unten schon im Feld.
+        (Oder in der App „Kopieren“ tippen und hier einfügen: lange tippen → Einfügen.)</span><span class="en">In the app, open “Equipment database”, choose what you want to share and tap “Share on the website” – the values are then already in the field below.
+        (Or tap “Copy” in the app and paste it here: long tap → Paste.)</span></li>
+      <li><span class="de">Unten prüfen, was gesendet wird.</span><span class="en">Check below what will be sent.</span></li>
       <li><span class="de">Einwilligung ankreuzen und senden.</span><span class="en">Tick the consent box and send.</span></li>
     </ol>
     <p class="muted"><span class="de">Wir fragen keinen Namen und keine E-Mail-Adresse ab. Die Werte nutzen wir, um die Berechnungen der App (Spine, Pfeilgeschwindigkeit, Visiermarken) zu verbessern.</span>
@@ -78,6 +80,7 @@
   <form class="card" id="mform" action="/api/material" method="post" novalidate>
     <h2><span class="de">Deine Daten</span><span class="en">Your data</span></h2>
     <textarea name="data" id="mdata" maxlength="4000" spellcheck="false" autocomplete="off" placeholder="fmt;bowType;…&#10;APS-MD-1;Recurve;…"></textarea>
+    <p class="muted" id="mfrom" hidden><span class="de">✓ Die Werte aus der App sind eingetragen. Bitte prüfen, dann Häkchen setzen und senden.</span><span class="en">✓ The values from the app have been filled in. Please check them, then tick the box and send.</span></p>
     <div id="mprev"></div>
     <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <input type="hidden" name="t"><input type="hidden" name="lang">
@@ -123,13 +126,29 @@
         d.k.map(function (k, i) { return '<tr><td>' + esc(k) + '</td><td>' + esc(d.v[i]) + '</td></tr>'; }).join('') + '</table>' : '';
     });
     f.addEventListener('input', function (e) { if (e.target.closest('.chk')) e.target.closest('.chk').classList.remove('bad'); });
+    // Werte aus der App: Link …/materialdaten#d=<CSV als Base64url (UTF-8)>. Der Teil hinter # bleibt im Browser (wird nicht an den Server geschickt);
+    // gesendet wird erst mit Häkchen + „Senden“. Danach den #-Teil aus der Adresse entfernen (Neuladen/Teilen der Adresse ohne Werte).
+    (function () {
+      var m = /[#&]d=([A-Za-z0-9_-]+)/.exec(location.hash || '');
+      if (!m) return;
+      try {
+        var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((m[1].length + 3) % 4)), u = new Uint8Array(b.length);
+        for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        var txt = new TextDecoder().decode(u);
+        if (parse(txt)) { ta.value = txt.slice(0, 4000); ta.dispatchEvent(new Event('input')); document.getElementById('mfrom').hidden = false; }
+      } catch (x) {}
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (x) {}
+    })();
     f.addEventListener('submit', function (e) {
       e.preventDefault(); err.hidden = true;
       if (!parse(ta.value)) { ta.classList.add('bad'); ta.focus(); return show('fmt'); }
       if (!f.consent.checked) { f.consent.closest('.chk').classList.add('bad'); return show('consent'); }
       f.lang.value = L();
       var b = f.querySelector('button'); b.disabled = true;
-      fetch(f.action, { method: 'POST', body: new FormData(f), headers: { accept: 'application/json' } })
+      // Spam-Schutz im Worker verwirft Sendungen unter 3 s nach dem Laden – mit vorausgefüllten Werten geht das schnell, also kurz warten
+      var wait = Math.max(0, 3300 - (Date.now() - Number(f.t.value)));
+      new Promise(function (res) { setTimeout(res, wait); })
+        .then(function () { return fetch(f.action, { method: 'POST', body: new FormData(f), headers: { accept: 'application/json' } }); })
         .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
         .then(function (j) {
           if (j.ok) { f.hidden = true; done.hidden = false; }

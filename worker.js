@@ -1,7 +1,8 @@
 // APS Website – Cloudflare Worker
 // Liefert die statischen Seiten aus (ASSETS) und nimmt das Tester-Formular (POST /api/tester) sowie eingefügte Material-Daten (POST /api/material) an.
 // Tester-Angaben werden NICHT gespeichert, nur per Cloudflare Email Routing an die APS-Adresse geschickt.
-// Material-Daten werden in der D1-Datenbank „aps-material“ (EU, Binding DB, Tabelle in schema.sql) gespeichert + Benachrichtigung per Mail.
+// Material-Daten werden in der D1-Datenbank „aps-material“ (EU, Binding DB, Tabelle in schema.sql) gespeichert – Mail mit den Werten nur, wenn das Speichern
+// fehlschlägt (Notfall-Kopie); sonst montags eine kurze Wochen-Mail ohne Werte (scheduled, Zeitplan in wrangler.jsonc).
 // /admin = Verwaltung der Material-Daten: geschützt durch Cloudflare Access (Anwendung „archeryprecisionsuite.app/admin“);
 // der Worker prüft zusätzlich das Access-Token (Signatur, Audience ACCESS_AUD, Team ACCESS_TEAM) – ohne gültiges Token kein Zugriff.
 // Voraussetzung: Email Routing für archeryprecisionsuite.app aktiv, Zieladresse bestätigt.
@@ -29,8 +30,30 @@ export default {
     }
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return admin(req, env, url);
     return env.ASSETS.fetch(req);
+  },
+  // Wochen-Mail: nur wenn es in den letzten 7 Tagen neue Einsendungen gab, ohne Werte
+  async scheduled(ev, env) {
+    if (!env.DB) return;
+    const since = Date.now() - 7 * 86400000;
+    const r = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM sub WHERE ts > ?) AS week, (SELECT COUNT(*) FROM sub WHERE status = 'neu') AS open, (SELECT COUNT(*) FROM sub) AS total").bind(since).first();
+    if (!r || !r.week) return;
+    await sendMail(env, 'APS Materialdaten: ' + r.week + ' neue Einsendung' + (r.week === 1 ? '' : 'en'), [
+      'Material-Datenbank – Wochenübersicht', '',
+      'Neu in den letzten 7 Tagen:  ' + r.week,
+      'Noch nicht geprüft (Status „neu“):  ' + r.open,
+      'Einsendungen insgesamt:  ' + r.total, '',
+      'Ansehen und prüfen: https://archeryprecisionsuite.app/admin'
+    ]);
   }
 };
+async function sendMail(env, subject, lines) {
+  const raw = [
+    'From: APS Website <' + FROM + '>', 'To: ' + TO, 'Subject: ' + encWord(subject), 'Date: ' + new Date().toUTCString(),
+    'Message-ID: <' + crypto.randomUUID() + '@archeryprecisionsuite.app>', 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64', '', b64(lines.join('\r\n')).replace(/.{76}/g, '$&\r\n')
+  ].join('\r\n');
+  await env.MAIL.send(new EmailMessage(FROM, TO, raw));
+}
 
 async function tester(req, env) {
   const wantsJson = (req.headers.get('accept') || '').includes('application/json');
@@ -146,8 +169,11 @@ async function material(req, env) {
   let nr = 0;
   try { nr = await mdInsert(env, md, get('lang'), 'web', Date.now()); } catch (e) { console.log('db failed', e && e.message); }
 
-  const lines = ['Neue Material-Daten über archeryprecisionsuite.app/materialdaten', '',
-    nr ? 'Gespeichert als Nr. ' + nr + ' – ansehen unter https://archeryprecisionsuite.app/admin' : 'ACHTUNG: nicht in der Datenbank gespeichert – CSV unten im /admin unter „Import“ einfügen.', '',
+  if (nr) return reply(true, 'ok');
+
+  // Notfall-Kopie per Mail (Datenbank nicht erreichbar) – im /admin über „Import“ übernehmen
+  const lines = ['Material-Daten über archeryprecisionsuite.app/materialdaten – NICHT in der Datenbank gespeichert.',
+    'Bitte die CSV-Zeilen unten im /admin unter „Import & Export → Import aus Mails“ einfügen.', '',
     'Format:   ' + fmt, 'Sprache:  ' + (get('lang') === 'en' ? 'Englisch' : 'Deutsch'), 'Werte:    ' + keys.length, ''];
   keys.forEach((key, i) => {
     const u = MD_UNIT[key], known = key in MD_UNIT || MD_TEXT.includes(key);
@@ -155,24 +181,11 @@ async function material(req, env) {
   });
   lines.push('', '--- CSV (zum Sammeln) ---', ln[0], ln[1]);
   const title = [vals[keys.indexOf('bowType')], vals[keys.indexOf('drawWeight')] && vals[keys.indexOf('drawWeight')] + ' lbs', vals[keys.indexOf('arrow')]].filter(Boolean).join(' · ');
-
-  const raw = [
-    'From: APS Website <' + FROM + '>',
-    'To: ' + TO,
-    'Subject: ' + encWord('APS Materialdaten' + (title ? ': ' + title : '')),
-    'Date: ' + new Date().toUTCString(),
-    'Message-ID: <' + crypto.randomUUID() + '@archeryprecisionsuite.app>',
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    b64(lines.join('\r\n')).replace(/.{76}/g, '$&\r\n')
-  ].join('\r\n');
   try {
-    await env.MAIL.send(new EmailMessage(FROM, TO, raw));
+    await sendMail(env, 'APS Materialdaten (Notfall-Kopie)' + (title ? ': ' + title : ''), lines);
   } catch (e) {
     console.log('send failed', e && e.message);
-    if (!nr) return reply(false, 'send', 502);
+    return reply(false, 'send', 502);
   }
   return reply(true, 'ok');
 }

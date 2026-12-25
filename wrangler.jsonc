@@ -24,6 +24,8 @@
   "send_email": [
     { "name": "MAIL", "destination_address": "archeryprecisionsuite@gmail.com" }
   ],
+  // Wochen-Mail Material-Datenbank: montags 06:00 UTC (= 7 Uhr MEZ)
+  "triggers": { "crons": ["0 6 * * 1"] },
   "routes": [
     { "pattern": "archeryprecisionsuite.app", "custom_domain": true },
     { "pattern": "www.archeryprecisionsuite.app", "custom_domain": true }
