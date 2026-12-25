@@ -377,7 +377,7 @@ function rEval(){
   $('#main').querySelectorAll('tr[data-q]').forEach(tr => tr.onclick = () => { flt = {bow: '', st: '', q: tr.dataset.q}; view = 'list'; render(); });
   if (sp.length) scatter($('#chSp'), sp.map(x => ({x: x.s.E, y: x.s.sp, id: x.r.id,
     tip: `Nr. ${x.r.id}: ${esc(x.r.v.arrow || 'Pfeil')} · Spine ${esc(x.r.v.arrowSpine)}<br>wirksam ${fmtN(x.s.E)} lbs → Faustregel ${Math.round(x.s.rec)}`})),
-    {xl: 'wirksames Zuggewicht (lbs)', yl: 'Spine', curve: x => 28000 / x, band: 0.07});
+    {xl: 'wirksames Zuggewicht (lbs)', yl: 'Spine', curve: x => 28000 / x, band: 0.07, ymax: 1500, ystep: 100, xstep: 5});
   if (vs.length) scatter($('#chV'), vs.map(x => ({x: x.e.fps, y: x.m, id: x.r.id,
     tip: `Nr. ${x.r.id}: ${esc(x.r.v.bowType || '')}<br>${x.r.v.arrowSpeedSrc === 'mic' ? 'mit Mikrofon gemessen' : x.r.v.arrowSpeedSrc === 'own' ? 'selbst eingetragen' : 'eingetragen'} ${fmtN(x.m, 0)} fps${x.r.v.speedN ? ' (' + esc(x.r.v.speedN) + ' Schüsse' + (x.r.v.speedSd ? ', ± ' + esc(x.r.v.speedSd) : '') + ')' : ''} · geschätzt ${fmtN(x.e.fps, 0)} fps<br>${fmtN(x.e.F)} lbs · ${fmtN(x.e.aw, 0)} gn`})),
     {xl: 'geschätzt (fps)', yl: 'gemessen (fps)', curve: x => x, square: true});
@@ -391,12 +391,16 @@ function scatter(el, pts, o){
   [x0, x1] = pad(x0, x1); [y0, y1] = pad(y0, y1);
   if (o.square) { y0 = x0; y1 = x1; }
   else if (o.curve) for (let i = 0; i <= 40; i++) { const y = o.curve(x0 + (x1 - x0) * i / 40); if (isFinite(y)) { y0 = Math.min(y0, y * (1 - (o.band || 0))); y1 = Math.max(y1, y * (1 + (o.band || 0))); } }
+  // Obergrenze (z. B. Spine bis 1500), Punkte darüber bleiben sichtbar
+  if (o.ymax) y1 = Math.min(y1, Math.max(o.ymax, Math.max(...pts.map(p => p.y)) * 1.05));
   const X = x => l + (x - x0) / (x1 - x0) * (W - l - r), Y = y => H - b - (y - y0) / (y1 - y0) * (H - t - b);
-  const ticks = (a, c) => { const s = Math.pow(10, Math.floor(Math.log10((c - a) / 5))), m = [1, 2, 5, 10].find(k => (c - a) / (s * k) <= 6) * s, out = []; for (let v = Math.ceil(a / m) * m; v <= c + 1e-9; v += m) out.push(+v.toFixed(6)); return out; };
+  const ticks = (a, c, st) => { if (st) { const out = []; for (let v = Math.ceil(a / st) * st; v <= c + 1e-9; v += st) out.push(+v.toFixed(6)); return out; } const s = Math.pow(10, Math.floor(Math.log10((c - a) / 5))), m = [1, 2, 5, 10].find(k => (c - a) / (s * k) <= 6) * s, out = []; for (let v = Math.ceil(a / m) * m; v <= c + 1e-9; v += m) out.push(+v.toFixed(6)); return out; };
   const line = (f, k) => { let d = ''; for (let i = 0; i <= 60; i++) { const x = x0 + (x1 - x0) * i / 60, y = f(x) * (k || 1); if (isFinite(y) && y >= y0 && y <= y1) d += (d ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(y).toFixed(1); } return d; };
   let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(o.yl)} gegen ${esc(o.xl)}">`;
-  ticks(y0, y1).forEach(v => { s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a434d" stroke-width="1"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtN(v, 0)}</text>`; });
-  ticks(x0, x1).forEach(v => { s += `<text x="${X(v)}" y="${H - b + 16}" text-anchor="middle">${fmtN(v, 0)}</text>`; });
+  if (o.ystep) ticks(y0, y1, o.ystep / 2).forEach(v => { if (Math.abs(v / o.ystep - Math.round(v / o.ystep)) > 1e-6) s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a434d" stroke-width="1" stroke-dasharray="2 3" opacity=".6"/>`; });
+  if (o.xstep) ticks(x0, x1, o.xstep).forEach(v => { s += `<line x1="${X(v)}" x2="${X(v)}" y1="${t}" y2="${H - b}" stroke="#2a434d" stroke-width="1" opacity=".5"/>`; });
+  ticks(y0, y1, o.ystep).forEach(v => { s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a434d" stroke-width="1"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmtN(v, 0)}</text>`; });
+  ticks(x0, x1, o.xstep).forEach(v => { s += `<text x="${X(v)}" y="${H - b + 16}" text-anchor="middle">${fmtN(v, 0)}</text>`; });
   s += `<text x="${(l + W - r) / 2}" y="${H - 6}" text-anchor="middle">${esc(o.xl)}</text><text transform="translate(13 ${(t + H - b) / 2}) rotate(-90)" text-anchor="middle">${esc(o.yl)}</text>`;
   if (o.band) s += `<path d="${line(o.curve, 1 + o.band)}" stroke="#9db3ba" stroke-width="1" fill="none" stroke-dasharray="2 4" opacity=".7"/><path d="${line(o.curve, 1 - o.band)}" stroke="#9db3ba" stroke-width="1" fill="none" stroke-dasharray="2 4" opacity=".7"/>`;
   if (o.curve) s += `<path d="${line(o.curve)}" stroke="#9db3ba" stroke-width="2" fill="none" stroke-dasharray="6 4"/>`;
