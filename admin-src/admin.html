@@ -92,16 +92,25 @@ const F = [
  ['stabSideLen','Seitenstäbe Länge','Zoll'],['stabSideWeight','Seitenstäbe Gewichte','oz'],['vbarAngle','V-Bar horizontal','°'],['vbarAngleV','V-Bar vertikal','°'],
  ['extender','Extender','Zoll'],['riserWeights','Gewichte am Mittelteil',''],['dampers','Dämpfer',''],['sight','Visier-Modell',''],['sightExtension','Ausleger-Stellung',''],
  ['sightPin','Korn',''],['peep','Peep',''],['peepHeight','Peep-Abstand','mm'],['sightScale','Visierskala',''],['sightUnitMm','mm je Visiermarke','mm'],['clicksPerRev','Klicks/Umdr. Höhe',''],
- ['clicksPerRevSide','Klicks/Umdr. Seite',''],['eyeToSight','Abstand Auge–Visier','cm'],['eyeToArrow','Abstand Auge–Pfeil','cm'],['tab','Tab / Release','']
+ ['clicksPerRevSide','Klicks/Umdr. Seite',''],['eyeToSight','Abstand Auge–Visier','cm'],['eyeToArrow','Abstand Auge–Pfeil','cm'],['tab','Tab / Release',''],
+ ['arrowSpeedSrc','Geschwindigkeit: Herkunft',''],['speedN','Messung: Schüsse',''],['speedSd','Messung: Streuung','fps'],
+ ['bsDist','Bareshaft: Entfernung','m'],['bsX','Bareshaft: seitlich (+ rechts)','cm'],['bsY','Bareshaft: Höhe (+ hoch)','cm'],['bsHand','Bareshaft: Schusshand',''],['bsN','Bareshaft: Pfeile',''],
+ ['ppDist','Papiertest: Entfernung','m'],['ppX','Papiertest: Riss seitlich (+ rechts)','cm'],['ppY','Papiertest: Riss Höhe (+ hoch)','cm'],['ppN','Papiertest: Schüsse',''],
+ ['gaDist','Gruppe: Entfernung','m'],['gaFace','Gruppe: Auflage','cm'],['gaMr','Gruppe: Ø Abstand zur Mitte','cm'],['gaN','Gruppe: Pfeile',''],
+ ['zkX0','Zugkraftkurve: Nullpunkt','Zoll'],['sid','Satz-Kennung','']
 ];
 const FL = Object.fromEntries(F.map(f => [f[0], f]));
 const ORDER = Object.fromEntries(F.map((f, i) => [f[0], i]));
 // Visiermarken: sm<Meter> / sy<Yards>
-const MK = k => { const m = /^s([my])(\d{1,3})$/.exec(k); return m ? {u: m[1], d: +m[2], m: m[1] === 'y' ? +m[2] * 0.9144 : +m[2]} : null; };
-const ord = k => k in ORDER ? ORDER[k] : MK(k) ? 500 + MK(k).m : 999;
-const lbl = k => FL[k] ? FL[k][1] : MK(k) ? 'Visiermarke ' + MK(k).d + (MK(k).u === 'm' ? ' m' : ' yd') : k;
-const marksOf = v => Object.keys(v).map(k => ({k, mk: MK(k), y: num(v[k])})).filter(x => x.mk && isFinite(x.y)).sort((a, b) => a.mk.m - b.mk.m);
-const unit = k => FL[k] ? FL[k][2] : '';
+// Crawl: cw<Meter> / cy<Yards> (mm) · Zugkraftkurve: zk<Zoll × 10> (lbs)
+const MK = k => { let m = /^s([my])(\d{1,3})$/.exec(k); if (m) return {t: 's', u: m[1], d: +m[2], m: m[1] === 'y' ? +m[2] * 0.9144 : +m[2]};
+  m = /^c([wy])(\d{1,3})$/.exec(k); if (m) return {t: 'c', u: m[1] === 'y' ? 'y' : 'm', d: +m[2], m: m[1] === 'y' ? +m[2] * 0.9144 : +m[2]};
+  m = /^zk(\d{1,4})$/.exec(k); return m ? {t: 'z', d: +m[1] / 10, m: +m[1] / 10} : null; };
+const ord = k => k in ORDER ? ORDER[k] : MK(k) ? {s: 500, c: 700, z: 900}[MK(k).t] + MK(k).m : 999;
+const lbl = k => { if (FL[k]) return FL[k][1]; const x = MK(k); if (!x) return k;
+  return x.t === 'z' ? 'Zugkraft bei ' + fmtN(x.d, 1) + '"' : (x.t === 'c' ? 'Crawl ' : 'Visiermarke ') + x.d + (x.u === 'm' ? ' m' : ' yd'); };
+const marksOf = (v, t) => Object.keys(v).map(k => ({k, mk: MK(k), y: num(v[k])})).filter(x => x.mk && x.mk.t === (t || 's') && isFinite(x.y)).sort((a, b) => a.mk.m - b.mk.m);
+const unit = k => FL[k] ? FL[k][2] : MK(k) ? {s: '', c: 'mm', z: 'lbs'}[MK(k).t] : '';
 const STL = {neu: 'neu', ok: 'geprüft', ex: 'ausgeschlossen'};
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : NaN; };
@@ -147,6 +156,8 @@ const COLS = [['id','Nr',r => r.id,1],['ts','Eingang',r => r.ts,0],['bowType','B
   ['limbs','Wurfarme',r => r.v.limbs],['dw','Zuggew. lbs',r => dwOf(r.v),1],['drawLength','Auszug "',r => num(r.v.drawLength),1],['arrow','Pfeil',r => r.v.arrow],
   ['arrowSpine','Spine',r => r.v.arrowSpine],['arrowLength','Länge "',r => num(r.v.arrowLength),1],['arrowSpeed','fps',r => num(r.v.arrowSpeed),1],
   ['mk','Marken',r => marksOf(r.v).length || NaN,1],['n','Werte',r => Object.keys(r.v).length,1],['status','Status',r => r.status]];
+// Version innerhalb eines Satzes (gleiche Kennung sid), 0 = kein Satz mit mehreren Einsendungen
+function verOf(r){ if (!r.v.sid) return 0; const s = rows.filter(x => x.v.sid === r.v.sid); return s.length > 1 ? s.sort((a, b) => a.ts - b.ts || a.id - b.id).indexOf(r) + 1 : 0; }
 function filtered(){
   const q = flt.q.trim().toLowerCase();
   return rows.filter(r => (!flt.bow || r.v.bowType === flt.bow) && (!flt.st || r.status === flt.st)
@@ -173,7 +184,7 @@ function rList(){
     <tbody>${list.map(r => `<tr data-id="${r.id}">${COLS.map(c => {
       const v = c[2](r);
       if (c[0] === 'ts') return `<td>${day(r.ts)}${r.src === 'import' ? ' <span class="muted">(Import)</span>' : ''}</td>`;
-      if (c[0] === 'status') return `<td><span class="st st-${esc(r.status)}">${STL[r.status] || esc(r.status)}</span>${r.dup ? '<span class="dup" title="gleiche Werte mehrfach">doppelt</span>' : ''}${Object.keys(r.edit || {}).length ? ' <span class="muted" title="bearbeitet">✎</span>' : ''}</td>`;
+      if (c[0] === 'status') return `<td><span class="st st-${esc(r.status)}">${STL[r.status] || esc(r.status)}</span>${r.dup ? '<span class="dup" title="gleiche Werte mehrfach">doppelt</span>' : ''}${verOf(r) ? ` <span class="muted" title="gleicher Satz, mehrere Versionen">V${verOf(r)}</span>` : ''}${Object.keys(r.edit || {}).length ? ' <span class="muted" title="bearbeitet">✎</span>' : ''}</td>`;
       return `<td class="${c[3] ? 'n' : 'ell'}" title="${esc(v)}">${typeof v === 'number' ? (isFinite(v) ? fmtN(v, 2) : '') : esc(v || '')}</td>`;
     }).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="muted">Noch keine Einsendungen. Sobald jemand auf archeryprecisionsuite.app/materialdaten etwas absendet, erscheint es hier.</p>'}
   </div>`;
@@ -184,6 +195,12 @@ function rList(){
   $('#main').querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => openRow(+tr.dataset.id));
 }
 
+// Gleicher Satz: was hat sich gegenüber der Version davor geändert?
+function diffTxt(sets, r){
+  const i = sets.indexOf(r); if (i < 1) return '';
+  const a = sets[i - 1].v, b = r.v, ch = [...new Set(Object.keys(a).concat(Object.keys(b)))].filter(k => k !== 'sid' && (a[k] || '') !== (b[k] || '')).sort((x, y) => ord(x) - ord(y));
+  return `<p class="muted" style="margin:4px 0 0">Geändert gegenüber V${i}: ${ch.length ? ch.map(k => esc(lbl(k)) + ' ' + esc(a[k] || '–') + ' → ' + esc(b[k] || '–')).join(' · ') : 'nichts'}</p>`;
+}
 // Einzelansicht
 function openRow(id){
   const r = rows.find(x => x.id === id); if (!r) return;
@@ -201,9 +218,14 @@ function openRow(id){
     <div class="bar" style="margin-top:12px;justify-content:space-between"><button class="btn red" id="dDel">Löschen</button>
       <span><button class="btn sec" id="dCan">Abbrechen</button> <button class="btn" id="dSave">Speichern</button></span></div>`;
   $('#dlg').classList.add('open');
-  const mk = marksOf(r.v);
-  if (mk.length >= 2) { $('#dMk').innerHTML = '<h3 style="font-size:14px;margin:14px 0 4px">Visiermarken</h3><div></div>';
-    scatter($('#dMk div'), mk.map(x => ({x: x.mk.m, y: x.y, id: r.id, tip: esc(lbl(x.k)) + ': ' + esc(r.v[x.k])})), {xl: 'Entfernung (m, Yards umgerechnet)', yl: 'Visiermarke'}); }
+  const charts = [['s', 'Visiermarken', 'Entfernung (m, Yards umgerechnet)', 'Visiermarke'], ['c', 'Crawl-Tabelle', 'Entfernung (m, Yards umgerechnet)', 'Crawl (mm)'], ['z', 'Zugkraftkurve', 'Auszug (Zoll)', 'Zuggewicht (lbs)']]
+    .map(c => ({c, mk: marksOf(r.v, c[0])})).filter(x => x.mk.length >= 2);
+  const sets = r.v.sid ? rows.filter(x => x.v.sid === r.v.sid).sort((a, b) => a.ts - b.ts || a.id - b.id) : [];
+  $('#dMk').innerHTML = (sets.length > 1 ? `<h3 style="font-size:14px;margin:14px 0 4px">Gleicher Satz (Version ${sets.indexOf(r) + 1} von ${sets.length})</h3><div class="bar">${sets.map((x, i) =>
+      `<button class="chip${x === r ? ' on' : ''}" data-set="${x.id}">V${i + 1} · Nr. ${x.id} · ${day(x.ts)}</button>`).join('')}</div>${diffTxt(sets, r)}` : '')
+    + charts.map((x, i) => `<h3 style="font-size:14px;margin:14px 0 4px">${x.c[1]}</h3><div id="dCh${i}"></div>`).join('');
+  charts.forEach((x, i) => scatter($('#dCh' + i), x.mk.map(q => ({x: q.mk.m, y: q.y, id: r.id, tip: esc(lbl(q.k)) + ': ' + esc(r.v[q.k])})), {xl: x.c[2], yl: x.c[3]}));
+  $('#dMk').querySelectorAll('[data-set]').forEach(b => b.onclick = () => openRow(+b.dataset.set));
   const close = () => $('#dlg').classList.remove('open');
   $('#dX').onclick = $('#dCan').onclick = close;
   box.onclick = e => {
@@ -242,9 +264,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#dlg').cl
 
 // Vereinheitlichen
 const normV = s => String(s).toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+const FIXED = ['sid', 'arrowSpeedSrc', 'bsHand'];      // feste Werte – nichts zu vereinheitlichen
 function rUnify(){
   const textKeys = {};
-  rows.forEach(r => Object.entries(r.v).forEach(([k, v]) => { if (/[a-zäöü]/i.test(v)) textKeys[k] = (textKeys[k] || 0) + 1; }));
+  rows.forEach(r => Object.entries(r.v).forEach(([k, v]) => { if (/[a-zäöü]/i.test(v) && !FIXED.includes(k)) textKeys[k] = (textKeys[k] || 0) + 1; }));
   const keys = Object.keys(textKeys).sort((a, b) => ord(a) - ord(b) || a.localeCompare(b));
   if (!keys.includes(unifyKey)) unifyKey = keys[0] || '';
   const cnt = {};
@@ -356,7 +379,7 @@ function rEval(){
     tip: `Nr. ${x.r.id}: ${esc(x.r.v.arrow || 'Pfeil')} · Spine ${esc(x.r.v.arrowSpine)}<br>wirksam ${fmtN(x.s.E)} lbs → Faustregel ${Math.round(x.s.rec)}`})),
     {xl: 'wirksames Zuggewicht (lbs)', yl: 'Spine', curve: x => 28000 / x, band: 0.07});
   if (vs.length) scatter($('#chV'), vs.map(x => ({x: x.e.fps, y: x.m, id: x.r.id,
-    tip: `Nr. ${x.r.id}: ${esc(x.r.v.bowType || '')}<br>gemessen ${fmtN(x.m, 0)} fps · geschätzt ${fmtN(x.e.fps, 0)} fps<br>${fmtN(x.e.F)} lbs · ${fmtN(x.e.aw, 0)} gn`})),
+    tip: `Nr. ${x.r.id}: ${esc(x.r.v.bowType || '')}<br>${x.r.v.arrowSpeedSrc === 'mic' ? 'mit Mikrofon gemessen' : x.r.v.arrowSpeedSrc === 'own' ? 'selbst eingetragen' : 'eingetragen'} ${fmtN(x.m, 0)} fps${x.r.v.speedN ? ' (' + esc(x.r.v.speedN) + ' Schüsse' + (x.r.v.speedSd ? ', ± ' + esc(x.r.v.speedSd) : '') + ')' : ''} · geschätzt ${fmtN(x.e.fps, 0)} fps<br>${fmtN(x.e.F)} lbs · ${fmtN(x.e.aw, 0)} gn`})),
     {xl: 'geschätzt (fps)', yl: 'gemessen (fps)', curve: x => x, square: true});
 }
 // Streudiagramm (SVG): eine Reihe + Vergleichslinie (grau gestrichelt); Punkt antippen/darüberfahren = Werte, Doppelklick = Einsendung öffnen
