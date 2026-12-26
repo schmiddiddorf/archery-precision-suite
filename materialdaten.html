@@ -39,6 +39,9 @@
   .muted{color:var(--m);font-size:.9rem}
   textarea{width:100%;min-height:130px;background:#0f1d23;color:var(--t);border:1px solid var(--bd);border-radius:10px;padding:10px;font:13px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
   textarea.bad,.chk.bad{outline:2px solid var(--bad)}
+  label.story{display:block;margin-top:14px;font-weight:600}
+  label.story textarea{margin-top:6px}
+  label.story small{display:block;margin-top:4px;font-weight:400}
   .chk{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:.95rem;border-radius:8px;padding:2px}
   .chk input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--pl)}
   .btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font:700 16px system-ui,sans-serif;cursor:pointer;background:var(--gold);color:#1d2b2f}
@@ -82,6 +85,9 @@
     <textarea name="data" id="mdata" maxlength="4000" spellcheck="false" autocomplete="off" placeholder="fmt;bowType;…&#10;APS-MD-1;Recurve;…"></textarea>
     <p class="muted" id="mfrom" hidden><span class="de">✓ Die Werte aus der App sind eingetragen. Bitte prüfen, dann Häkchen setzen und senden.</span><span class="en">✓ The values from the app have been filled in. Please check them, then tick the box and send.</span></p>
     <div id="mprev"></div>
+    <label class="story"><span class="de">Stell uns dein Setup vor (freiwillig)</span><span class="en">Introduce your setup to us (optional)</span>
+      <textarea name="story" id="mstory" maxlength="600" placeholder="" style="min-height:90px;font:14px/1.45 system-ui,sans-serif"></textarea>
+      <small class="muted"><span class="de">Was hast du eingestellt, was hat geholfen? Bitte keine Namen, Adressen oder Kontaktdaten.</span><span class="en">What did you adjust, what helped? Please no names, addresses or contact details.</span></small></label>
     <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <input type="hidden" name="t"><input type="hidden" name="lang">
     <label class="chk"><input type="checkbox" name="consent" value="yes"><span><span class="de">Ich bin einverstanden, dass diese Material-Daten gespeichert und anonym ausgewertet werden, um die App zu verbessern. Mehr in der <a href="datenschutz.html#materialdaten">Datenschutzerklärung</a>.</span><span class="en">I agree that this equipment data is stored and evaluated anonymously to improve the app. More in the <a href="datenschutz.html#materialdaten">privacy policy</a>.</span></span></label>

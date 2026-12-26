@@ -145,15 +145,17 @@ const MD_UNIT = {
   extender: 'Zoll', peepHeight: 'mm', clicksPerRev: '', clicksPerRevSide: '', eyeToSight: 'cm', eyeToArrow: 'cm',
   // Ergebnisse zum Setup (25.12.2026): Mikrofon-Messung, Bareshaft, Papiertest, Gruppenanalyse, Nullpunkt Zugkraftkurve
   speedN: '', speedSd: 'fps', bsDist: 'm', bsX: 'cm', bsY: 'cm', bsN: '', ppDist: 'm', ppX: 'cm', ppY: 'cm', ppN: '',
-  gaDist: 'm', gaFace: 'cm', gaMr: 'cm', gaN: '', zkX0: 'Zoll'
+  gaDist: 'm', gaFace: 'cm', gaMr: 'cm', gaN: '', zkX0: 'Zoll',
+  // Leistung mit diesem Setup (26.12.2026, Milestones der App): beste Kombination Entfernung + Auflage, Ø je Pfeil, Schwankung, Anzahl
+  msDist: 'm', msFace: 'cm', msAvg: 'Ringe', msSd: 'Ringe', msN: '', msArrows: ''
 };
 const MD_TEXT = ['bowType', 'bow', 'riser', 'limbs', 'limbMaterial', 'cams', 'arrowRest', 'stringMaterial', 'serving', 'buttonModel', 'buttonSpring',
-  'arrow', 'arrowSpine', 'fletchType', 'pointType', 'pointInsert', 'stabModel', 'riserWeights', 'dampers', 'sight', 'sightExtension', 'sightPin', 'peep', 'sightScale', 'tab'];
+  'arrow', 'arrowSpine', 'fletchType', 'pointType', 'pointInsert', 'stabModel', 'riserWeights', 'dampers', 'sight', 'sightExtension', 'sightPin', 'peep', 'sightScale', 'tab', 'story'];
 // Visiermarken: sm<Meter> / sy<Yards> = eigene Marke je Entfernung (Zahl, Skala des Schützen)
 // Crawl cw<Meter> / cy<Yards> (mm), Zugkraftkurve zk<Zoll × 10> (lbs)
 const MD_MARK = /^(s[my]\d{1,3}|c[wy]\d{1,3}|zk\d{1,4})$/;
 // Textfelder mit festen Werten (alles andere wird abgelehnt)
-const MD_ENUM = { arrowSpeedSrc: /^(mic|own)$/, bsHand: /^[rl]$/, sid: /^[a-f0-9]{12}$/ };
+const MD_ENUM = { arrowSpeedSrc: /^(mic|own)$/, bsHand: /^[rl]$/, sid: /^[a-f0-9]{12}$/, msConf: /^(pp|bs|ga|sl)(,(pp|bs|ga|sl)){0,3}$/ };
 const MD_NEVER = ['name', 'notes', 'email', 'mail', 'tel', 'phone'];
 
 async function material(req, env) {
@@ -173,6 +175,9 @@ async function material(req, env) {
   if (!md) return reply(false, 'fmt');
   const { fmt, keys, vals } = md;
   if (vals.some(mdJunk)) { console.log('material: verworfen (Link/Code)'); return reply(true, 'ok'); }
+  // Freiwilliger Text „Stell uns dein Setup vor“ (26.12.2026): höchstens 600 Zeichen, mit Link/Code still weggelassen
+  const story = get('story', 600).replace(/\s+/g, ' ').trim();
+  if (story && !mdJunk(story) && !keys.includes('story')) { keys.push('story'); vals.push(story); }
 
   // speichern (Datenbank) – klappt das nicht, kommt die Mail trotzdem (Import im /admin möglich)
   let nr = 0;
